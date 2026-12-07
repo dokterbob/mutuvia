@@ -19,7 +19,7 @@ env:
   # was developed/tested against (`bun --version` locally). There is no
   # packageManager/engines pin in package.json, so this is the single source
   # of truth for CI's Bun version.
-  BUN_VERSION: '1.4.4'
+  BUN_VERSION: '1.4.5'
 
 jobs:
   lint-test:
