@@ -59,7 +59,13 @@ These items improve what's already built before adding new features.
 - [ ] **Error handling** — Graceful error pages, network failure states in QR polling, form validation feedback.
 - [ ] **Accessibility** — Keyboard navigation, focus management on step transitions, screen reader labels.
 - [ ] **Responsive fine-tuning** — Test on small screens (320px), large phones, tablets.
-- [ ] **SvelteKit 3 migration** — Resolves GHSA-pfhg-q3qv-9q6r and GHSA-27mw-82g8-phjj (Dependabot alerts #10, #11). Blocked on `svelte-adapter-bun` and `@vite-pwa/sveltekit` supporting Kit 3; also requires Vite 8, TypeScript 6 and `@sveltejs/vite-plugin-svelte` 7. Once done, remove the `//` path guard in `src/hooks.server.ts`.
+- [x] **SvelteKit 3 migration** — Done: SvelteKit 3, Vite 8, TypeScript 6, `@sveltejs/adapter-bun` (replaces `svelte-adapter-bun` and its patch) and `@vite-pwa/sveltekit` 2. Resolves GHSA-pfhg-q3qv-9q6r and GHSA-27mw-82g8-phjj (Dependabot alerts #10, #11); the `//` path guard is removed. `$lib` became `#lib` and env vars are declared in `src/env.ts`. Follow-ups:
+  - [ ] `json()` → `Response.json()` — Kit 3 deprecates `json` from `@sveltejs/kit`.
+  - [ ] Set SQLite `PRAGMA busy_timeout` on the server and E2E helper connections — fixes the pre-existing `database is locked` E2E flakes (`send-receive`, `qr-expiry`, `qr-accept-return`; also seen on `main`).
+  - [ ] Type-check `e2e/` and `scripts/` — the root tsconfig doesn't cover them and they have pre-existing type errors.
+  - [ ] Remove the three PWA patches (`@vite-pwa/sveltekit`, `@vite-pwa/workbox-build`, `@unplugin-pwa/core`) once Bun ships `node:module`'s `findPackageJSON` ([oven-sh/bun#23898](https://github.com/oven-sh/bun/issues/23898)).
+  - [ ] Verify the Web Share Target on a real Android device / TWA — Kit's CSRF check runs before hooks, so share POSTs need a same-origin `Origin`.
+  - [ ] Fix the `bun-git-hooks` pre-commit failure on commits that delete files (staged-lint passes deleted paths to prettier).
 
 ---
 

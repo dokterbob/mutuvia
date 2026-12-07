@@ -25,8 +25,8 @@ Use these with `mcp__context7__query-docs` for up-to-date documentation:
 
 ## Tech Stack
 
-- **Framework**: SvelteKit (Svelte 5 with Runes) via Vite
-- **Runtime**: Bun (via `svelte-adapter-bun`)
+- **Framework**: SvelteKit 3 (Svelte 5 with Runes) via Vite 8; Kit options live in `vite.config.ts` (there is no `svelte.config.js`)
+- **Runtime**: Bun (via `@sveltejs/adapter-bun`)
 - **UI**: shadcn-svelte + Tailwind CSS v4
 - **Auth**: Better Auth (SMS OTP via Prelude Verify, email OTP fallback)
 - **ORM**: Drizzle ORM — SQLite (`bun:sqlite`, WAL mode, foreign keys ON) or PostgreSQL (`bun:sql`), selected via `DB_PROVIDER`
@@ -44,7 +44,9 @@ Use these with `mcp__context7__query-docs` for up-to-date documentation:
 - **Amounts are integers** (cents/smallest unit) — `formatAmount()` handles display
 - **Connections are implicit** — upserted on transaction settlement, no friend management UI
 - **Atomic settlement**: Insert transaction + update QR status + upsert connection in one database transaction (SQLite or PG)
-- **`patches/svelte-adapter-bun@1.0.1.patch` is required** — it makes the adapter bundle the server for Node (`platform: "node"`); without it concurrent requests in built servers fail with 500s. `bun run build` fails if it's missing. Re-create it on any adapter version bump (see README → "Bun adapter patch").
+- **Imports use `#lib/...`** with explicit extensions — `$lib` no longer exists in SvelteKit 3. `.ts` sources are imported as `.js` (`#lib/server/db.js` → `db.ts`), `.svelte.ts` as `.svelte.js`, barrels as `index.js`; `.svelte` stays `.svelte`.
+- **Every new env var must be declared in `src/env.ts`** (`defineEnvVars`), or it is `undefined` — Kit 3's `$env/dynamic/*` is deprecated and only exposes declared vars. Read values via `$app/env/private` / `$app/env/public`. Schemas are permissive; `validateConfig()` in `src/lib/config.ts` still owns validation and defaults.
+- **Patches** (`patchedDependencies`, each pinned to one exact version and ignored in `.github/dependabot.yml`; `scripts/check-dependabot-patches.test.ts` keeps the two in sync): `bun-git-hooks`, plus `@vite-pwa/sveltekit`, `@vite-pwa/workbox-build` and `@unplugin-pwa/core`, which polyfill `node:module`'s `findPackageJSON` that Bun lacks ([oven-sh/bun#23898](https://github.com/oven-sh/bun/issues/23898)) — remove those three once Bun ships it. See README → "Patched dependencies".
 - **Real-time updates via SSE + Web Push** — `/api/events` streams notifications to open tabs; `web-push` (VAPID) delivers to backgrounded PWA users. Dedup via `SeenEventIds` FIFO set in the client.
 - **The Android shell (`android/`) cannot be built without the Android SDK** — sandboxed agents have none, so CI is the compiler; keep the shell minimal.
 - **Keep README.md in sync**: When changing the tech stack, project structure, scripts, or configuration, update `README.md` to reflect the change.
@@ -117,6 +119,9 @@ Run with: `bunx playwright test` (starts dev server automatically).
 
 ## Key Files
 
+- `vite.config.ts` — Vite + SvelteKit config (`kit` options incl. CSP, `@sveltejs/adapter-bun`, PWA via `withPwa`, Vitest projects)
+- `src/env.ts` — Declares every env var (`defineEnvVars`); undeclared vars are not exposed
+- `src/pwa/service-worker.ts` — Service worker (own `tsconfig.json`, type-checked by `bun run check`)
 - `src/lib/config.ts` — All env-var configuration (lazy getters), including `dbProvider`
 - `src/lib/server/schema.ts` — Re-exports the active schema (delegates to `schema.sqlite.ts` or `schema.pg.ts`)
 - `src/lib/server/schema.sqlite.ts` — Drizzle schema for SQLite (user, session, account, verification, appUsers, transactions, payment_requests, connections)
