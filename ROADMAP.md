@@ -64,7 +64,7 @@ These items improve what's already built before adding new features.
   - [ ] Set SQLite `PRAGMA busy_timeout` on the server and E2E helper connections — fixes the pre-existing `database is locked` E2E flakes (`send-receive`, `qr-expiry`, `qr-accept-return`; also seen on `main`).
   - [ ] Type-check `e2e/` and `scripts/` — the root tsconfig doesn't cover them and they have pre-existing type errors.
   - [ ] Remove the three PWA patches (`@vite-pwa/sveltekit`, `@vite-pwa/workbox-build`, `@unplugin-pwa/core`) once Bun ships `node:module`'s `findPackageJSON` ([oven-sh/bun#23898](https://github.com/oven-sh/bun/issues/23898)).
-  - [ ] Verify the Web Share Target on a real Android device / TWA — Kit's CSRF check runs before hooks, so share POSTs need a same-origin `Origin`.
+  - [ ] Verify the Web Share Target on a real Android device / TWA — Kit's CSRF check runs before hooks, so share POSTs need a same-origin `Origin`. If an OS-initiated share doesn't send one, every share gets Kit's 403; switching `share_target.method` to `GET` would avoid the CSRF path.
   - [ ] Fix the `bun-git-hooks` pre-commit failure on commits that delete files (staged-lint passes deleted paths to prettier).
 
 ---

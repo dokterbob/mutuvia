@@ -164,7 +164,7 @@ The phone-side nuance: the format check uses `libphonenumber-js`'s "possible" (l
 | `SENTRY_ORG`                        | CI       | —                                  | Sentry organisation slug. Only needed in CI builds.                                                                                                                                                                                                                                    |
 | `SENTRY_PROJECT`                    | CI       | —                                  | Sentry project slug. Only needed in CI builds.                                                                                                                                                                                                                                         |
 | `PUBLIC_SENTRY_TRACES_SAMPLE_RATE`  | No       | `0.1`                              | Fraction (0–1) of transactions sampled for Sentry performance tracing. Shared by client and server init — see "Security headers" below.                                                                                                                                                |
-| `SENTRY_TUNNEL_MAX_BODY_BYTES`      | No       | `5000000`                          | Cap on a single `/sentry-tunnel` request body, enforced against actual bytes streamed (never the client-supplied `Content-Length`).                                                                                                                                                    |
+| `SENTRY_TUNNEL_MAX_BODY_BYTES`      | No       | `5000000`                          | Cap on a single `/sentry-tunnel` request body, enforced against actual bytes streamed (never the client-supplied `Content-Length`). `BODY_SIZE_LIMIT` (default `512K`) caps every request first, so the effective limit is the smaller of the two.                                     |
 | `SENTRY_TUNNEL_UPSTREAM_TIMEOUT_MS` | No       | `5000`                             | Timeout, in milliseconds, on the `/sentry-tunnel` → Sentry ingest upstream fetch.                                                                                                                                                                                                      |
 | `HSTS_MAX_AGE_SECONDS`              | No       | `15552000`                         | `Strict-Transport-Security` max-age, in seconds (180 days). Only sent when BOTH `APP_URL` is https AND the current request is itself seen as https — see "Security headers" below and "Reverse proxy / client IP" above (`ORIGIN`/`PROTOCOL_HEADER`).                                  |
 | `HSTS_INCLUDE_SUBDOMAINS`           | No       | `false`                            | Adds `includeSubDomains` to the HSTS header. Off by default — see "Security headers" below for why.                                                                                                                                                                                    |
@@ -195,7 +195,20 @@ that's missing) rather than with an obvious error:
   "Reverse proxy / client IP" above) — in practice, one busy visitor's traffic can lock out
   everyone else from signing in. `XFF_DEPTH` says how many trusted proxy hops to skip when more
   than one proxy is in the chain (counted from the right of the header; must be a number ≥ 1 —
-  `XFF_DEPTH=0` or a non-numeric value fails at startup, as does a non-numeric `PORT_HEADER`).
+  `XFF_DEPTH=0` or a non-numeric value fails at startup). `PORT_HEADER` is likewise a header
+  _name_ (e.g. `x-forwarded-port`); a request whose header _value_ is non-numeric gets a 400 at
+  request time — it is not a startup failure.
+
+  **Trust boundary**: when `ADDRESS_HEADER` is set, the app port must be reachable **only**
+  through the trusted proxy. Otherwise a client can send that header itself, spoof its IP and
+  bypass the per-IP auth rate limiting. Bind the app port to loopback (`127.0.0.1`) when the
+  proxy runs on the host, or expose it only on a private network when the proxy is a container.
+  The app also fails closed on `/api/auth/*` when the resolved address is not a single IP
+  literal (e.g. `1.2.3.4:5678`, `unknown`), rather than skipping rate limiting.
+
+- **Health probes need a `Host` header** — `@sveltejs/adapter-bun` answers 400 to a request
+  without one, even with `ORIGIN` set. HTTP/1.0 probes that omit it (e.g. HAProxy's default
+  `option httpchk`) fail; send `Host` explicitly. The Docker `HEALTHCHECK` (`wget`) is fine.
 - **TLS termination itself** — this app never terminates TLS; it always expects to receive plain
   http from whatever's in front of it (the proxy, or a platform like Render that terminates TLS
   for you). Terminate TLS at the proxy, forward http internally, and set `ORIGIN`/
@@ -781,7 +794,7 @@ docker-compose.yml           # Local PostgreSQL container
 `#lib` subpath import (`package.json` `imports`), with an explicit file extension as it appears
 at runtime: `#lib/server/db.js` resolves to `db.ts`, `#lib/state.svelte.js` to `state.svelte.ts`,
 `#lib/server/index.js` to a barrel `index.ts`, and `.svelte` components keep `.svelte`. There is
-no `svelte.config.js`; SvelteKit's options live under `sveltekit({ ... })` in `vite.config.ts`.
+no `svelte.config.js`; SvelteKit's options are the first argument to `withPwa(...)` in `vite.config.ts`.
 
 ---
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { RequestHandler } from './$types';
-import { register, unregister } from '#lib/server/sse-registry.js';
+import { register, unregister, isDraining } from '#lib/server/sse-registry.js';
 import { db } from '#lib/server/db.js';
 import { session as sessionTable } from '#lib/server/schema.js';
 import { eq } from 'drizzle-orm';
@@ -32,6 +32,12 @@ async function isSessionStillValid(sessionId: string): Promise<boolean> {
 export const GET: RequestHandler = ({ locals }) => {
 	if (!locals.appUser || !locals.session) {
 		return new Response(null, { status: 401 });
+	}
+
+	// Shutdown began while this request was still awaiting auth: refuse before
+	// any timer or stream exists, or it would hold the graceful drain open.
+	if (isDraining()) {
+		return new Response(null, { status: 503, headers: { 'Retry-After': '5' } });
 	}
 
 	const userId = locals.appUser.id;

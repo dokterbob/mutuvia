@@ -47,6 +47,40 @@ describe('withTrustedIpHeader', () => {
 		});
 	});
 
+	describe('when the resolved address is a valid IP literal', () => {
+		test.each(['203.0.113.7', '2001:db8::1', '::1', '127.0.0.1', '::ffff:1.2.3.4'])(
+			'passes %s through on a Better Auth route',
+			(ip) => {
+				const result = withTrustedIpHeader(makeEvent('/api/auth/get-session', () => ip));
+
+				expect(result.request.headers.get(HEADER)).toBe(ip);
+			}
+		);
+	});
+
+	describe('when the resolved address is not a single IP literal', () => {
+		test.each([
+			['malformed', 'garbage'],
+			['unknown (a proxy placeholder)', 'unknown'],
+			['an IPv4 host:port', '1.2.3.4:5678'],
+			['empty', ''],
+			['a list of addresses', '1.2.3.4, 5.6.7.8']
+		])('%s: fails closed on a Better Auth route', (_label, value) => {
+			const event = makeEvent('/api/auth/sign-in/email-otp', () => value);
+
+			expect(() => withTrustedIpHeader(event)).toThrow(/Client address/);
+		});
+
+		test.each(['garbage', '1.2.3.4:5678', ''])(
+			'%j: on another route, continues with the client-supplied header stripped',
+			(value) => {
+				const result = withTrustedIpHeader(makeEvent('/api/health', () => value));
+
+				expect(result.request.headers.has(HEADER)).toBe(false);
+			}
+		);
+	});
+
 	describe('when getClientAddress returns undefined (e.g. a unix socket peer)', () => {
 		test('on a Better Auth route, fails closed instead of skipping rate limiting', () => {
 			const event = makeEvent('/api/auth/sign-in/email-otp', () => undefined as unknown as string);

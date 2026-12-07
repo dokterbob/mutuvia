@@ -36,7 +36,7 @@
         "@types/web-push": "^3.6.4",
         "@unplugin-pwa/core": "0.0.10",
         "@vite-pwa/assets-generator": "^1.0.2",
-        "@vite-pwa/sveltekit": "^2.0.6",
+        "@vite-pwa/sveltekit": "2.0.6",
         "@vite-pwa/workbox-swkit": "^8.0.15",
         "@vitest/browser-playwright": "^5.1.2",
         "@vitest/coverage-istanbul": "^5.1.2",
@@ -44,7 +44,7 @@
         "better-auth": "^1.5.6",
         "better-sqlite3": "^12.8.0",
         "bits-ui": "^2.16.3",
-        "bun-git-hooks": "^0.3.1",
+        "bun-git-hooks": "0.3.1",
         "clsx": "^2.1.1",
         "country-flag-icons": "^1.6.15",
         "drizzle-kit": "^0.31.10",
@@ -81,6 +81,9 @@
     "@unplugin-pwa/core@0.0.10": "patches/@unplugin-pwa%2Fcore@0.0.10.patch",
     "bun-git-hooks@0.3.1": "patches/bun-git-hooks@0.3.1.patch",
     "@vite-pwa/workbox-build@8.0.15": "patches/@vite-pwa%2Fworkbox-build@8.0.15.patch",
+  },
+  "overrides": {
+    "@vite-pwa/workbox-build": "8.0.15",
   },
   "packages": {
     "@adobe/css-tools": ["@adobe/css-tools@4.4.4", "", {}, "sha512-Elp+iwUx5rN5+Y8xLt5/GRoG20WGoDCQ/1Fb+1LiGtvwbDavuSk0jhD/eZdckHAuzcDzccnkv+rEjyWfRx18gg=="],

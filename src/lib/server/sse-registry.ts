@@ -36,6 +36,7 @@
 // that's a no-op) can't leave a stale entry behind or spin the eviction loop
 // forever.
 
+import { dev } from '$app/env';
 import type { NotificationEvent } from '#lib/notifications.js';
 
 type Controller = ReadableStreamDefaultController<Uint8Array>;
@@ -56,6 +57,51 @@ const byUser = new Map<string, Entry[]>();
 // sessionId -> entries for that session (normally 1, but a session cookie
 // can be open in several tabs at once).
 const bySession = new Map<string, Set<Entry>>();
+
+// Set by closeAll() when shutdown begins. A request that was still awaiting
+// auth when the signal arrived must not register a stream after the sweep —
+// it would hold the adapter's graceful drain open for the full SHUTDOWN_TIMEOUT.
+let draining = false;
+
+/** True once shutdown has begun (closeAll() ran): no new streams may be opened. */
+export function isDraining(): boolean {
+	return draining;
+}
+
+/** Test-only: clears the draining flag set by closeAll(). */
+export function resetDrainingForTests(): void {
+	draining = false;
+}
+
+// @sveltejs/adapter-bun's graceful shutdown (SIGTERM/SIGINT) waits up to
+// SHUTDOWN_TIMEOUT (30 s) for in-flight requests, and an open `/api/events`
+// stream never finishes by itself — a deploy would hit the container's SIGKILL
+// first. So on the same signals we close every SSE stream (clients reconnect
+// on their own).
+//
+// Installed lazily, on the first registered stream, NOT from the `init` hook:
+// the adapter installs its own SIGTERM/SIGINT handlers only after
+// `server.init()` (migrations etc.) finishes. A listener registered during
+// `init` would swallow a SIGTERM that arrives mid-startup (closing an empty
+// registry) and the server would then start listening anyway. By the time a
+// stream exists, init is done and the adapter's handlers are in place.
+//
+// It deliberately doesn't call process.exit() or stop the server — the
+// adapter's own handler does the draining and exiting. The globalThis flag
+// keeps a module re-evaluation from stacking duplicate listeners. Skipped in
+// dev: there is no adapter drain there, and any SIGINT listener would stop the
+// first Ctrl+C from exiting `vite dev`.
+const SHUTDOWN_HANDLERS_KEY = Symbol.for('mutuvia.sseShutdownHandlers');
+
+function registerShutdownHandlers(): void {
+	if (dev) return;
+	const g = globalThis as Record<symbol, unknown>;
+	if (g[SHUTDOWN_HANDLERS_KEY]) return;
+	g[SHUTDOWN_HANDLERS_KEY] = true;
+	for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+		process.once(signal, closeAll);
+	}
+}
 
 const encoder = new TextEncoder();
 
@@ -110,13 +156,20 @@ function closeEntry(entry: Entry, evicted: boolean): void {
  * timer, mark itself closed) — called once the registry has already
  * removed the entry and closed the controller, so it's safe for `dispose`
  * to also unregister/close redundantly (both are idempotent).
+ *
+ * Returns `false` (registering nothing) once shutdown has begun — see
+ * `isDraining()`. The first successful registration also installs the
+ * SIGTERM/SIGINT handlers (see `registerShutdownHandlers`).
  */
 export function register(
 	userId: string,
 	sessionId: string,
 	controller: Controller,
 	dispose: () => void = () => {}
-): void {
+): boolean {
+	if (draining) return false;
+	registerShutdownHandlers();
+
 	let userEntries = byUser.get(userId);
 	if (!userEntries) {
 		userEntries = [];
@@ -136,6 +189,7 @@ export function register(
 		bySession.set(sessionId, sessionEntries);
 	}
 	sessionEntries.add(entry);
+	return true;
 }
 
 /**
@@ -168,7 +222,8 @@ export function closeSession(sessionId: string): void {
 }
 
 /**
- * Closes every registered connection and empties the registry (no `evicted`
+ * Marks the registry as draining (so no stream registers afterwards), then
+ * closes every registered connection and empties the registry (no `evicted`
  * signal, so clients auto-reconnect). Used on SIGTERM/SIGINT: the adapter's
  * graceful shutdown waits for in-flight requests, and an open event stream
  * never finishes on its own, so without this a stop takes the full
@@ -176,6 +231,7 @@ export function closeSession(sessionId: string): void {
  * Controllers that are already closed are tolerated.
  */
 export function closeAll(): void {
+	draining = true;
 	for (const entries of Array.from(byUser.values())) {
 		for (const entry of Array.from(entries)) {
 			closeEntry(entry, false);

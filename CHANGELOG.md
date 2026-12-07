@@ -32,7 +32,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Upgrade notes
 
 - `IDLE_TIMEOUT` is renamed `CONNECTION_IDLE_TIMEOUT` (seconds, max 255); the old name is ignored and the app warns at startup if it is still set. New optional `SHUTDOWN_TIMEOUT` (graceful drain, default 30 s).
-- `@sveltejs/adapter-bun` validates its variables strictly: an `ORIGIN` without a scheme, `XFF_DEPTH=0` or a non-numeric value, or a non-numeric `PORT_HEADER` now fail at startup, and a `PROTOCOL_HEADER` value other than `http`/`https` gets a 400.
+- `@sveltejs/adapter-bun` validates its variables strictly: an `ORIGIN` without a scheme or `XFF_DEPTH=0`/a non-numeric value now fail at startup. `PORT_HEADER` is a header _name_ (e.g. `x-forwarded-port`); a request whose header _value_ is non-numeric, or a `PROTOCOL_HEADER` value other than `http`/`https`, gets a 400 at request time.
+- Empty adapter variables now crash startup: `ORIGIN=`, `XFF_DEPTH=`, `CONNECTION_IDLE_TIMEOUT=` and `BODY_SIZE_LIMIT=` abort with `Invalid value for environment variable …` (the old adapter treated an empty `ORIGIN` as unset). Unset them rather than leaving them blank.
+- With `ADDRESS_HEADER` set, the app port must be reachable only through the trusted proxy (bind to loopback for a host proxy, private network for a container proxy), or clients can spoof their IP and bypass auth rate limiting. Better Auth routes now also fail closed when the resolved address is not a single IP literal.
+- Health probes must send a `Host` header: the adapter returns 400 without one, even with `ORIGIN` set, so HTTP/1.0 probes without it (e.g. HAProxy's default `httpchk`) fail. The Docker `HEALTHCHECK` (`wget`) is fine.
+- SvelteKit 3's CSRF check also covers bodyless requests: POST/PUT/PATCH/DELETE with no `Content-Type` and a missing or cross-site `Origin` get 403 (e.g. `curl -X POST /api/auth/sign-out` without `Origin`). Browsers are unaffected; scripts and other non-browser clients must send `Origin`.
+- `SENTRY_TUNNEL_MAX_BODY_BYTES` (default 5 MB) is capped by `BODY_SIZE_LIMIT` (default 512K), which applies to every request first.
 - Responses that bypass `handle` (and static files) still carry no security headers; see README → "Known gaps" if you need them set at the reverse proxy.
 
 ## [0.5.0] - 2026-11-19

@@ -1,11 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+const env = vi.hoisted(() => ({ dev: false }));
+vi.mock('$app/env', () => ({
+	get dev() {
+		return env.dev;
+	}
+}));
+
 import {
 	register,
 	unregister,
 	emit,
 	closeSession,
 	closeAll,
+	isDraining,
+	resetDrainingForTests,
 	MAX_CONNECTIONS_PER_USER
 } from '#lib/server/sse-registry.js';
 import type { QrCompletedEvent, QrDeclinedEvent } from '#lib/notifications.js';
@@ -52,7 +61,10 @@ let userId: string;
 let sessionId: string;
 let seq = 0;
 
+const SHUTDOWN_KEY = Symbol.for('mutuvia.sseShutdownHandlers');
+
 beforeEach(() => {
+	resetDrainingForTests();
 	seq++;
 	userId = `user-${seq}`;
 	sessionId = `session-${seq}`;
@@ -482,5 +494,69 @@ describe('closeAll', () => {
 
 	it('is a no-op on an empty registry', () => {
 		expect(() => closeAll()).not.toThrow();
+	});
+});
+
+describe('draining (shutdown has begun)', () => {
+	it('closeAll marks the registry as draining', () => {
+		expect(isDraining()).toBe(false);
+		closeAll();
+		expect(isDraining()).toBe(true);
+	});
+
+	it('refuses to register a stream after closeAll, leaving it open and untracked', () => {
+		closeAll();
+		const ctrl = makeController();
+		const dispose = vi.fn();
+
+		expect(register(userId, sessionId, ctrl, dispose)).toBe(false);
+
+		emit(userId, qrCompleted);
+		expect(ctrl.enqueue).not.toHaveBeenCalled();
+		expect(dispose).not.toHaveBeenCalled();
+	});
+
+	it('registers normally before shutdown and returns true', () => {
+		expect(register(userId, sessionId, makeController())).toBe(true);
+	});
+});
+
+describe('shutdown signal handlers', () => {
+	let onceSpy: ReturnType<typeof vi.spyOn>;
+
+	beforeEach(() => {
+		delete (globalThis as Record<symbol, unknown>)[SHUTDOWN_KEY];
+		onceSpy = vi.spyOn(process, 'once').mockImplementation(() => process);
+		env.dev = false;
+	});
+
+	afterEach(() => {
+		onceSpy.mockRestore();
+		delete (globalThis as Record<symbol, unknown>)[SHUTDOWN_KEY];
+	});
+
+	it('are not installed until the first stream registers', () => {
+		expect(onceSpy).not.toHaveBeenCalled();
+		register(userId, sessionId, makeController());
+		expect(onceSpy.mock.calls.map((c: unknown[]) => c[0])).toEqual(['SIGTERM', 'SIGINT']);
+		expect(onceSpy.mock.calls[0][1]).toBe(closeAll);
+	});
+
+	it('are installed at most once across registrations', () => {
+		register(userId, sessionId, makeController());
+		register(userId, `${sessionId}-2`, makeController());
+		expect(onceSpy).toHaveBeenCalledTimes(2);
+	});
+
+	it('are skipped in dev, where a SIGINT listener would break the first Ctrl+C', () => {
+		env.dev = true;
+		register(userId, sessionId, makeController());
+		expect(onceSpy).not.toHaveBeenCalled();
+	});
+
+	it('are not installed when registration is refused while draining', () => {
+		closeAll();
+		register(userId, sessionId, makeController());
+		expect(onceSpy).not.toHaveBeenCalled();
 	});
 });

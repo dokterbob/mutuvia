@@ -10,35 +10,12 @@ import { config, validateConfig } from '#lib/config.js';
 import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
-import { building, dev } from '$app/env';
+import { building } from '$app/env';
 import { getSessionUnlessSentryTunnel } from '#lib/server/sentry.js';
 import { isStreamingEndpoint } from '#lib/server/sse-middleware.js';
-import { closeAll as closeAllSseStreams } from '#lib/server/sse-registry.js';
 import { extractAcceptUrl } from '#lib/share-url.js';
 import { withTrustedIpHeader } from '#lib/server/trusted-ip.js';
 import { applySecurityHeaders } from '#lib/server/security-headers.js';
-
-// @sveltejs/adapter-bun's graceful shutdown (SIGTERM/SIGINT) waits up to
-// SHUTDOWN_TIMEOUT (30 s) for in-flight requests, and an open `/api/events`
-// stream never finishes by itself — a deploy would hit the container's SIGKILL
-// first. So on the same signals we close every SSE stream (clients reconnect on
-// their own). This only closes streams: it deliberately doesn't call
-// process.exit() or stop the server — the adapter's own handler (registered
-// later, on the same signals) does the draining and exiting. The globalThis
-// flag keeps a re-run of `init` from stacking duplicate handlers. Skipped in
-// dev: there is no adapter drain there, and any SIGINT listener would stop the
-// first Ctrl+C from exiting `vite dev`.
-const SHUTDOWN_HANDLERS_KEY = Symbol.for('mutuvia.sseShutdownHandlers');
-
-function registerShutdownHandlers(): void {
-	if (dev) return;
-	const g = globalThis as Record<symbol, unknown>;
-	if (g[SHUTDOWN_HANDLERS_KEY]) return;
-	g[SHUTDOWN_HANDLERS_KEY] = true;
-	for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-		process.once(signal, closeAllSseStreams);
-	}
-}
 
 /**
  * Run Drizzle migrations once at server startup, before any request is served.
@@ -47,8 +24,6 @@ function registerShutdownHandlers(): void {
  * no env-var timing issues around DB_FILE_NAME / DATABASE_URL.
  */
 export const init: ServerInit = async () => {
-	registerShutdownHandlers();
-
 	// Runs once when the server actually starts — never during `vite build`
 	// or prerendering — so it's safe to throw here on missing/weak secrets
 	// without breaking CI or the Docker build stage.
@@ -70,7 +45,10 @@ export const init: ServerInit = async () => {
 // from the installed PWA. Kit's CSRF origin check runs BEFORE `handle`
 // (respond.js), so a share POST must carry a same-origin `Origin` header, which
 // browsers send for same-origin form posts; one without it gets Kit's 403 before
-// reaching this hook. We only extract the accept URL from the form and 303 to it.
+// reaching this hook. (Not verified: that an OS-initiated share on Android/TWA
+// sends a same-origin `Origin`; if it doesn't, every share gets Kit's 403 — see
+// the ROADMAP follow-up. Switching `share_target.method` to GET would avoid
+// the CSRF path.) We only extract the accept URL from the form and 303 to it.
 const shareHandle: Handle = async ({ event, resolve }) => {
 	if (event.url.pathname === '/share' && event.request.method === 'POST') {
 		const contentType = event.request.headers.get('content-type') ?? '';

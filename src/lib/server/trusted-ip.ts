@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
+import { isIP } from 'node:net';
 import type { RequestEvent } from '@sveltejs/kit';
 import { config } from '#lib/config.js';
 
@@ -57,12 +58,18 @@ export function withTrustedIpHeader<E extends RequestEvent>(event: E): E {
 	}
 	// adapter-bun's getClientAddress() returns `undefined` (rather than
 	// throwing) when ADDRESS_HEADER is unset and the peer has no IP, e.g. a
-	// unix socket. Treat that exactly like a throw: fail closed on Better Auth
-	// routes, otherwise Better Auth would skip rate limiting.
-	if (!address && isBetterAuthPath(event.url.pathname)) {
+	// unix socket. And when ADDRESS_HEADER is set it only trims the selected
+	// X-Forwarded-For hop without validating it, so `1.2.3.4:5678`, `garbage`
+	// or `unknown` come through. Better Auth rejects those as IPs and then
+	// skips its per-IP rate limiter. So treat anything that isn't a single IP
+	// literal (isIP: 4 or 6, 0 = invalid; IPv4-mapped `::ffff:1.2.3.4` and
+	// `::1`/`127.0.0.1` are valid) exactly like a throw: fail closed on Better
+	// Auth routes, otherwise continue with the header absent.
+	const valid = !!address && isIP(address) !== 0;
+	if (!valid && isBetterAuthPath(event.url.pathname)) {
 		throw new Error('Client address could not be determined for a Better Auth request');
 	}
-	if (address) headers.set(headerName, address);
+	if (valid) headers.set(headerName, address!);
 	return { ...event, request: new Request(event.request, { headers }) };
 }
 
