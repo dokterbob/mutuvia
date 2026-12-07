@@ -41,6 +41,7 @@ export const variables = defineEnvVars({
 	EXPIRED_QR_RETENTION_SECONDS: privateVar,
 	HSTS_INCLUDE_SUBDOMAINS: privateVar,
 	HSTS_MAX_AGE_SECONDS: privateVar,
+	IDLE_TIMEOUT: privateVar,
 	MAX_TRANSACTION_AMOUNT: privateVar,
 	NODE_ENV: privateVar,
 	ORIGIN: privateVar,

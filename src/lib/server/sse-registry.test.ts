@@ -5,6 +5,7 @@ import {
 	unregister,
 	emit,
 	closeSession,
+	closeAll,
 	MAX_CONNECTIONS_PER_USER
 } from '#lib/server/sse-registry.js';
 import type { QrCompletedEvent, QrDeclinedEvent } from '#lib/notifications.js';
@@ -440,5 +441,46 @@ describe('dispose callback (caller-owned teardown)', () => {
 			ctrls.slice(1).forEach((ctrl, i) => unregister(userId, `${sessionId}-${i + 1}`, ctrl));
 			unregister(userId, `${sessionId}-new`, newCtrl);
 		});
+	});
+});
+
+describe('closeAll', () => {
+	it('closes every connection of every user, calls each dispose, and empties the registry', () => {
+		const a = makeController();
+		const b = makeController();
+		const c = makeController();
+		const disposeA = vi.fn();
+		const disposeB = vi.fn();
+		const disposeC = vi.fn();
+		register(userId, `${sessionId}-1`, a, disposeA);
+		register(userId, `${sessionId}-2`, b, disposeB);
+		register(`${userId}-other`, `${sessionId}-3`, c, disposeC);
+
+		closeAll();
+
+		for (const ctrl of [a, b, c]) expect(ctrl.close).toHaveBeenCalledOnce();
+		for (const d of [disposeA, disposeB, disposeC]) expect(d).toHaveBeenCalledOnce();
+		// No `evicted` frame: clients must auto-reconnect.
+		for (const ctrl of [a, b, c]) expect(ctrl.enqueue).not.toHaveBeenCalled();
+
+		// Registry is empty: nothing is delivered afterwards.
+		emit(userId, qrCompleted);
+		expect(a.enqueue).not.toHaveBeenCalled();
+	});
+
+	it('tolerates controllers that are already closed and is safe to call twice', () => {
+		const ctrl = makeController();
+		ctrl.close.mockImplementation(() => {
+			throw new TypeError('Invalid state: Controller is already closed');
+		});
+		register(userId, sessionId, ctrl, () => {});
+
+		expect(() => closeAll()).not.toThrow();
+		expect(() => closeAll()).not.toThrow();
+		expect(ctrl.close).toHaveBeenCalledOnce();
+	});
+
+	it('is a no-op on an empty registry', () => {
+		expect(() => closeAll()).not.toThrow();
 	});
 });

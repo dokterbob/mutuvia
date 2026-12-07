@@ -89,7 +89,12 @@ function makeAppEvent(method: string) {
 	return {
 		event: {
 			url: new URL('https://example.test/home'),
-			request: new Request('https://example.test/home', { method }),
+			// Browser-style Accept: a plain status redirect, not the enhance JSON shape
+			// (that shape is covered by the `handle` suite below).
+			request: new Request('https://example.test/home', {
+				method,
+				headers: { accept: 'text/html' }
+			}),
 			route: { id: '/(app)/home' },
 			locals: {},
 			getClientAddress: () => '203.0.113.1'
@@ -102,44 +107,39 @@ describe('authHandle — (app)/ route guard redirect status', () => {
 	describe('session exists but no app_users row', () => {
 		test('GET redirects to /onboarding/intro1 with 307', async () => {
 			getSessionMock.mockResolvedValueOnce(mockSession);
-			await expect(authHandle(makeAppEvent('GET'))).rejects.toMatchObject({
-				status: 307,
-				location: '/onboarding/intro1'
-			});
+			const result = await authHandle(makeAppEvent('GET'));
+			expect(result.status).toBe(307);
+			expect(result.headers.get('location')).toBe('/onboarding/intro1');
 		});
 
 		test('HEAD redirects to /onboarding/intro1 with 307', async () => {
 			getSessionMock.mockResolvedValueOnce(mockSession);
-			await expect(authHandle(makeAppEvent('HEAD'))).rejects.toMatchObject({
-				status: 307,
-				location: '/onboarding/intro1'
-			});
+			const result = await authHandle(makeAppEvent('HEAD'));
+			expect(result.status).toBe(307);
+			expect(result.headers.get('location')).toBe('/onboarding/intro1');
 		});
 
 		test('POST redirects to /onboarding/intro1 with 303', async () => {
 			getSessionMock.mockResolvedValueOnce(mockSession);
-			await expect(authHandle(makeAppEvent('POST'))).rejects.toMatchObject({
-				status: 303,
-				location: '/onboarding/intro1'
-			});
+			const result = await authHandle(makeAppEvent('POST'));
+			expect(result.status).toBe(303);
+			expect(result.headers.get('location')).toBe('/onboarding/intro1');
 		});
 	});
 
 	describe('no session at all', () => {
 		test('GET redirects to /onboarding with 307', async () => {
 			getSessionMock.mockResolvedValueOnce(null);
-			await expect(authHandle(makeAppEvent('GET'))).rejects.toMatchObject({
-				status: 307,
-				location: '/onboarding'
-			});
+			const result = await authHandle(makeAppEvent('GET'));
+			expect(result.status).toBe(307);
+			expect(result.headers.get('location')).toBe('/onboarding');
 		});
 
 		test('POST redirects to /onboarding with 303', async () => {
 			getSessionMock.mockResolvedValueOnce(null);
-			await expect(authHandle(makeAppEvent('POST'))).rejects.toMatchObject({
-				status: 303,
-				location: '/onboarding'
-			});
+			const result = await authHandle(makeAppEvent('POST'));
+			expect(result.status).toBe(303);
+			expect(result.headers.get('location')).toBe('/onboarding');
 		});
 	});
 });
@@ -351,14 +351,11 @@ describe('handle — security headers (src/lib/server/security-headers.ts)', () 
 	});
 
 	describe('given the authHandle (app) route-guard redirect', () => {
-		// This redirect throws past resolve() entirely (see `handle`'s doc
-		// comment in hooks.server.ts) — the one path this suite can't
-		// reach through mainSequence(), which needs SvelteKit's internal
-		// request store and can't run in a unit test. Using the /api/events
-		// URL (so `handle` takes the streaming-endpoint shortcut straight to
-		// authHandle, skipping mainSequence) with route.id spoofed to an
-		// `/(app)` route exercises the exact authHandle throw this test
-		// targets, the streaming endpoint skips mainSequence.
+		// authHandle returns this redirect without calling resolve(). This
+		// suite can't reach it through mainSequence(), which needs SvelteKit's
+		// internal request store, so it uses the /api/events URL (`handle`
+		// takes the streaming-endpoint shortcut straight to authHandle) with
+		// route.id spoofed to an `/(app)` route.
 		test('still carries the security headers', async () => {
 			getSessionMock.mockResolvedValueOnce(null);
 			const resolve = vi.fn();

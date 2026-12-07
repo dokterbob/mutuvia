@@ -49,8 +49,8 @@ describe('buildSecurityHeaders', () => {
 			expect(headers['strict-transport-security']).toBeUndefined();
 		});
 
-		// Regression (review round 1): svelte-adapter-bun's get_origin() (see
-		// node_modules/svelte-adapter-bun/dist/files/handler.js) defaults a
+		// Regression (review round 1): @sveltejs/adapter-bun's get_origin() (see
+		// node_modules/@sveltejs/adapter-bun/src/handler.js) defaults a
 		// request's protocol to 'https' whenever neither ORIGIN nor
 		// PROTOCOL_HEADER is configured — so `isHttps` alone can be `true` on
 		// an all-http deployment with no TLS anywhere. Requiring the

@@ -5,17 +5,40 @@ import { auth } from '#lib/server/auth.js';
 import { db, sqlite } from '#lib/server/db.js';
 import { appUsers } from '#lib/server/schema.js';
 import { eq } from 'drizzle-orm';
-import { isRedirect, json, redirect } from '@sveltejs/kit';
+import { json } from '@sveltejs/kit';
 import { config, validateConfig } from '#lib/config.js';
 import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
-import { building } from '$app/env';
+import { building, dev } from '$app/env';
 import { getSessionUnlessSentryTunnel } from '#lib/server/sentry.js';
 import { isStreamingEndpoint } from '#lib/server/sse-middleware.js';
+import { closeAll as closeAllSseStreams } from '#lib/server/sse-registry.js';
 import { extractAcceptUrl } from '#lib/share-url.js';
 import { withTrustedIpHeader } from '#lib/server/trusted-ip.js';
 import { applySecurityHeaders } from '#lib/server/security-headers.js';
+
+// @sveltejs/adapter-bun's graceful shutdown (SIGTERM/SIGINT) waits up to
+// SHUTDOWN_TIMEOUT (30 s) for in-flight requests, and an open `/api/events`
+// stream never finishes by itself — a deploy would hit the container's SIGKILL
+// first. So on the same signals we close every SSE stream (clients reconnect on
+// their own). This only closes streams: it deliberately doesn't call
+// process.exit() or stop the server — the adapter's own handler (registered
+// later, on the same signals) does the draining and exiting. The globalThis
+// flag keeps a re-run of `init` from stacking duplicate handlers. Skipped in
+// dev: there is no adapter drain there, and any SIGINT listener would stop the
+// first Ctrl+C from exiting `vite dev`.
+const SHUTDOWN_HANDLERS_KEY = Symbol.for('mutuvia.sseShutdownHandlers');
+
+function registerShutdownHandlers(): void {
+	if (dev) return;
+	const g = globalThis as Record<symbol, unknown>;
+	if (g[SHUTDOWN_HANDLERS_KEY]) return;
+	g[SHUTDOWN_HANDLERS_KEY] = true;
+	for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+		process.once(signal, closeAllSseStreams);
+	}
+}
 
 /**
  * Run Drizzle migrations once at server startup, before any request is served.
@@ -24,6 +47,8 @@ import { applySecurityHeaders } from '#lib/server/security-headers.js';
  * no env-var timing issues around DB_FILE_NAME / DATABASE_URL.
  */
 export const init: ServerInit = async () => {
+	registerShutdownHandlers();
+
 	// Runs once when the server actually starts — never during `vite build`
 	// or prerendering — so it's safe to throw here on missing/weak secrets
 	// without breaking CI or the Docker build stage.
@@ -121,8 +146,11 @@ export const authHandle: Handle = async ({ event: incomingEvent, resolve }) => {
 		// Use 303 for POST/PUT/etc. so the browser follows up with GET;
 		// 307 would forward the original method to the onboarding page.
 		const status = event.request.method === 'GET' || event.request.method === 'HEAD' ? 307 : 303;
-		if (!event.locals.session) redirect(status, '/onboarding');
-		if (!event.locals.appUser) redirect(status, '/onboarding/intro1');
+		// Returned (not thrown) so it flows through `handle`'s finalizeResponse
+		// like every other response. Kit only negotiates JSON-vs-303 for
+		// redirects it catches itself, so we shape the response ourselves.
+		if (!event.locals.session) return redirectResponse(event.request, status, '/onboarding');
+		if (!event.locals.appUser) return redirectResponse(event.request, status, '/onboarding/intro1');
 	}
 
 	// svelteKitHandler replaces the manual auth.handler() + resolve() calls.
@@ -168,12 +196,19 @@ function isActionJsonRequest(request: Request): boolean {
 }
 
 /**
- * Builds the Response for a `Redirect` thrown by our own `authHandle`, in the
+ * Builds the redirect Response returned by our own `authHandle` guard, in the
  * shape SvelteKit itself produces for one: an enhanced form action gets the
  * `{ type: 'redirect', status, location }` JSON (`action_json_redirect`) that
  * `enhance` turns into a client-side goto; everything else gets a plain 3xx.
  * (`__data.json` needs no special case: Kit converts a 3xx returned from
  * `handle` into its redirect-JSON form.)
+ *
+ * Differences from Kit's own handling of a thrown redirect: cookies set via
+ * `event.cookies` before the guard are not merged into this response (nothing
+ * sets cookies there today), and `x-sveltekit-version` is omitted. Also,
+ * `isActionJsonRequest` doesn't check `route.page` the way Kit does; that's
+ * fine because `(app)` has no `+server.ts` endpoints, but adding one would
+ * change this.
  */
 function redirectResponse(request: Request, status: number, location: string): Response {
 	if (isActionJsonRequest(request)) {
@@ -201,27 +236,19 @@ function finalizeResponse(event: Parameters<Handle>[0]['event'], response: Respo
  *   the 400 for a reserved `x-sveltekit-*` query param, and a `reroute` 500;
  * - data-request (`__data.json`) redirects: Kit replaces any 3xx returned from
  *   `handle` with a fresh redirect-JSON response, dropping our headers;
- * - static files served directly by the adapter (they keep their own Cache-Control).
+ * - static files served directly by the adapter (they keep their own Cache-Control);
+ * - a non-redirect throw from a hook (e.g. `withTrustedIpHeader`'s fail-closed
+ *   throw on `/api/auth`): Kit turns it into its fatal 500 without our headers.
  *
  * SSE streams bypass Sentry.sentryHandle(), which buffers response bodies for
  * tracing and breaks chunked delivery. Auth is still needed to identify the
  * user, so they go straight to authHandle.
  */
 export const handle: Handle = async ({ event, resolve }) => {
-	try {
-		const response = isStreamingEndpoint(event.url.pathname)
-			? await authHandle({ event, resolve })
-			: await mainSequence({ event, resolve });
-		return finalizeResponse(event, response);
-	} catch (e) {
-		// authHandle's `/(app)` guard throws redirect(). Kit 3 would convert it
-		// itself, but only after `handle` returns, so it would skip
-		// finalizeResponse and carry no security headers. Convert it here instead.
-		if (isRedirect(e)) {
-			return finalizeResponse(event, redirectResponse(event.request, e.status, e.location));
-		}
-		throw e;
-	}
+	const response = isStreamingEndpoint(event.url.pathname)
+		? await authHandle({ event, resolve })
+		: await mainSequence({ event, resolve });
+	return finalizeResponse(event, response);
 };
 
 export const handleError = Sentry.handleErrorWithSentry();

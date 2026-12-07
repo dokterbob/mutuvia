@@ -72,7 +72,11 @@ export default defineConfig({
 		// svelte.config.js); second = PWA options.
 		withPwa(
 			{
-				adapter: adapter(),
+				// precompress: the previous adapter (svelte-adapter-bun) defaulted to
+				// true (.br/.gz variants negotiated per request); adapter-bun
+				// defaults to false. Keep parity so the Docker image still serves
+				// compressed client assets without a compressing proxy.
+				adapter: adapter({ precompress: true }),
 				compilerOptions: {
 					// Force runes mode for app code only (never for node_modules).
 					runes: ({ filename }) => (filename.includes('node_modules') ? undefined : true)

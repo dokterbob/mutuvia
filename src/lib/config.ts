@@ -121,21 +121,17 @@ export const config = {
 		return env.APP_URL || env.RENDER_EXTERNAL_URL || 'http://localhost:5173';
 	},
 	// Fails CLOSED: a built server (`dev` false — see $app/env,
-	// resolved correctly at Vite's build stage regardless of the
-	// svelte-adapter-bun/NODE_ENV bake story below) is treated as production
+	// resolved correctly at Vite's build stage) is treated as production
 	// UNLESS runtime NODE_ENV explicitly says otherwise (`development` or
 	// `test`). An unset NODE_ENV on a built server is production — it must
 	// NOT silently skip validateConfig()'s checks. `bun run dev` (`dev`
 	// true) is never production, regardless of NODE_ENV.
 	//
-	// Deliberately reads `env.NODE_ENV` from `$app/env/private` (never
-	// inlined at build time) rather than a bare `process.env.NODE_ENV`
-	// reference — the production bundler (rolldown, via svelte-adapter-bun)
-	// statically replaces bare `process.env.NODE_ENV` reads with a literal
-	// at build time, which is NOT the same thing as this app's runtime
-	// environment. See the `patches/svelte-adapter-bun@*.patch` comment for
-	// the full story — that bake affects Better Auth's own internal
-	// isProduction, not this getter.
+	// Deliberately reads `env.NODE_ENV` from `$app/env/private` (read when the
+	// server starts, never inlined at build time) rather than a bare
+	// `process.env.NODE_ENV` reference: a bundler may statically replace the
+	// latter with a literal, which is NOT this app's runtime environment.
+	// @sveltejs/adapter-bun does not inline NODE_ENV into the server bundle.
 	get isProduction() {
 		if (dev) return false;
 		return env.NODE_ENV !== 'development' && env.NODE_ENV !== 'test';
@@ -189,7 +185,7 @@ export const config = {
 	// client-supplied value of the same header) — so a client can never choose
 	// its own rate-limit bucket, and limiting is never silently off for lack
 	// of a determinable IP. See README's "Reverse proxy / client IP" section
-	// for `ADDRESS_HEADER`/`XFF_DEPTH` (svelte-adapter-bun, read directly —
+	// for `ADDRESS_HEADER`/`XFF_DEPTH` (@sveltejs/adapter-bun, read directly —
 	// not wrapped here) which `event.getClientAddress()` itself depends on.
 	get trustedIpHeader() {
 		const header = (env.TRUSTED_IP_HEADER || 'x-mutuvia-client-ip').trim().toLowerCase();
@@ -445,6 +441,17 @@ export function validateConfig(): void {
 		);
 	}
 
+	// `IDLE_TIMEOUT` was svelte-adapter-bun's Bun idle-timeout (seconds). The
+	// current adapter ignores it (SSE needs none: it disables the timeout per
+	// streaming response) and uses `CONNECTION_IDLE_TIMEOUT` instead — a
+	// carried-over value would otherwise silently stop doing anything.
+	if (env.IDLE_TIMEOUT !== undefined) {
+		console.warn(
+			'[WARNING] IDLE_TIMEOUT is set but ignored by @sveltejs/adapter-bun — the variable is ' +
+				'now called CONNECTION_IDLE_TIMEOUT (seconds, max 255). Rename or remove it.'
+		);
+	}
+
 	if (!config.isProduction) {
 		if (dev) {
 			// `bun run dev` — expected every time, not worth a warning.
@@ -465,7 +472,7 @@ export function validateConfig(): void {
 	// auth.ts). `src/hooks.server.ts` always feeds it SvelteKit's own
 	// `event.getClientAddress()`, which — behind a reverse proxy — is only
 	// correct once `ADDRESS_HEADER` (and usually `XFF_DEPTH`) are configured
-	// for svelte-adapter-bun; read directly here (not wrapped by this module)
+	// for @sveltejs/adapter-bun; read directly here (not wrapped by this module)
 	// because it's the adapter's own env var, not ours. Without it,
 	// `getClientAddress()` falls back to the raw socket address — the proxy's
 	// own address for every request — so rate limiting still runs (never
@@ -476,7 +483,7 @@ export function validateConfig(): void {
 		console.warn(
 			'[WARNING] ADDRESS_HEADER is not set. If this server is behind a reverse proxy, rate ' +
 				"limiting will bucket every visitor by the proxy's own address instead of their real " +
-				"IP — set ADDRESS_HEADER (and XFF_DEPTH) for svelte-adapter-bun. See README's " +
+				"IP — set ADDRESS_HEADER (and XFF_DEPTH) for @sveltejs/adapter-bun. See README's " +
 				'"Reverse proxy / client IP" section.'
 		);
 	}
@@ -517,9 +524,9 @@ export function validateConfig(): void {
 		// HSTS (src/lib/server/security-headers.ts) is only sent when BOTH
 		// APP_URL is https (checked above — true here) AND the current
 		// request is itself seen as https via `event.url.protocol`. That
-		// second check is only trustworthy once svelte-adapter-bun is told
-		// how to determine it: its own `get_origin()` (dist/files/
-		// handler.js) defaults the protocol to 'https' whenever neither
+		// second check is only trustworthy once @sveltejs/adapter-bun is told
+		// how to determine it: its own `get_origin()` (src/handler.js)
+		// defaults the protocol to 'https' whenever neither
 		// `ORIGIN` nor `PROTOCOL_HEADER` is set — regardless of whether real
 		// traffic is actually arriving over https. With neither set, every
 		// request will be treated as https (matching this https APP_URL) even
@@ -531,7 +538,7 @@ export function validateConfig(): void {
 		// adapter's answer is actually trustworthy.
 		console.warn(
 			'[WARNING] APP_URL is https but neither ORIGIN nor PROTOCOL_HEADER is set — ' +
-				"svelte-adapter-bun cannot determine each request's real protocol and defaults to " +
+				"@sveltejs/adapter-bun cannot determine each request's real protocol and defaults to " +
 				'assuming https for all of them, which can send Strict-Transport-Security even if a ' +
 				'request actually arrived over plain http (e.g. TLS termination in front of this ' +
 				'server is missing or misconfigured). Set ORIGIN or PROTOCOL_HEADER.'

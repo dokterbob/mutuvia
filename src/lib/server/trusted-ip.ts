@@ -16,7 +16,7 @@ import { config } from '#lib/config.js';
  * absent or invalid).
  *
  * `event.getClientAddress()` is only as trustworthy as `ADDRESS_HEADER` /
- * `XFF_DEPTH` (svelte-adapter-bun's own env vars) make it when behind a
+ * `XFF_DEPTH` (@sveltejs/adapter-bun's own env vars) make it when behind a
  * reverse proxy — see README's "Reverse proxy / client IP" section and the
  * startup warning in `validateConfig()`.
  *
@@ -31,7 +31,7 @@ import { config } from '#lib/config.js';
  * incoming request happens to be mutable — `new Request(old, {headers})` is
  * guaranteed to work regardless, and preserves method/body/etc.
  *
- * When the client address can't be resolved: svelte-adapter-bun's
+ * When the client address can't be resolved: @sveltejs/adapter-bun's
  * `getClientAddress()` throws when `ADDRESS_HEADER` is configured but absent
  * from the request (or `XFF_DEPTH` exceeds the hops present). That's normal
  * for requests that bypass the proxy, most importantly the Dockerfile /

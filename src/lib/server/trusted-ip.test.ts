@@ -27,7 +27,7 @@ function makeEvent(path: string, getClientAddress: () => string) {
 	} as unknown as RequestEvent;
 }
 
-// svelte-adapter-bun's getClientAddress() when ADDRESS_HEADER is set but
+// @sveltejs/adapter-bun's getClientAddress() when ADDRESS_HEADER is set but
 // absent from the request, e.g. a container health check hitting localhost
 // directly instead of going through the reverse proxy.
 function missingAddressHeader(): string {

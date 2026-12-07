@@ -168,6 +168,24 @@ export function closeSession(sessionId: string): void {
 }
 
 /**
+ * Closes every registered connection and empties the registry (no `evicted`
+ * signal, so clients auto-reconnect). Used on SIGTERM/SIGINT: the adapter's
+ * graceful shutdown waits for in-flight requests, and an open event stream
+ * never finishes on its own, so without this a stop takes the full
+ * SHUTDOWN_TIMEOUT. Each entry's `dispose` clears its keepalive timer.
+ * Controllers that are already closed are tolerated.
+ */
+export function closeAll(): void {
+	for (const entries of Array.from(byUser.values())) {
+		for (const entry of Array.from(entries)) {
+			closeEntry(entry, false);
+		}
+	}
+	byUser.clear();
+	bySession.clear();
+}
+
+/**
  * Emit a NotificationEvent to all active SSE connections for the given user.
  * Errors on individual controllers (e.g. already-closed connections) are caught
  * and silently ignored so that one bad client cannot crash the fan-out loop.
