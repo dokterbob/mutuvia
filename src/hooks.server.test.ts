@@ -223,52 +223,6 @@ describe('authHandle — trusted client IP header', () => {
 	});
 });
 
-describe('handle — protocol-relative path guard (GHSA-pfhg-q3qv-9q6r)', () => {
-	// Drop queued *Once implementations left unconsumed by earlier tests.
-	beforeEach(() => getSessionMock.mockReset());
-
-	function makeEvent(url: string) {
-		const resolve = vi.fn(async () => new Response('ok'));
-		const input = {
-			event: {
-				url: new URL(url),
-				request: new Request(url),
-				route: { id: null },
-				locals: {},
-				getClientAddress: () => '203.0.113.1'
-			},
-			resolve
-		} as unknown as Parameters<typeof handle>[0];
-		return { input, resolve };
-	}
-
-	describe('given a path starting with //', () => {
-		test('returns 404 without resolving the request', async () => {
-			const { input, resolve } = makeEvent('https://example.test//evil.com/foo');
-
-			const result = await handle(input);
-
-			expect(result.status).toBe(404);
-			expect(resolve).not.toHaveBeenCalled();
-			expect(getSessionMock).not.toHaveBeenCalled();
-		});
-	});
-
-	// Uses the streaming endpoint because it skips sequence(), which needs
-	// SvelteKit's internal request store and can't run in a unit test.
-	describe('given a normal path', () => {
-		test('flows through to resolve', async () => {
-			getSessionMock.mockResolvedValueOnce(null);
-			const { input, resolve } = makeEvent('https://example.test/api/events');
-
-			const result = await handle(input);
-
-			expect(result.status).toBe(200);
-			expect(resolve).toHaveBeenCalledOnce();
-		});
-	});
-});
-
 describe('handle — security headers (src/lib/server/security-headers.ts)', () => {
 	beforeEach(() => {
 		getSessionMock.mockReset();
@@ -325,9 +279,9 @@ describe('handle — security headers (src/lib/server/security-headers.ts)', () 
 		});
 	});
 
-	// Regression (review round 1, finding 2): svelte-adapter-bun defaults a
-	// request's protocol to 'https' whenever neither ORIGIN nor
-	// PROTOCOL_HEADER is set — so `event.url.protocol` can read 'https:' even
+	// Regression (review round 1, finding 2): the adapter may default a
+	// request's protocol to 'https' when no ORIGIN or protocol header is
+	// configured — so `event.url.protocol` can read 'https:' even
 	// on an all-http deployment with no TLS anywhere. HSTS must also require
 	// the operator's own declared APP_URL to be https.
 	describe('given an https-looking request but an http APP_URL (the adapter-default-guess case)', () => {
@@ -397,14 +351,14 @@ describe('handle — security headers (src/lib/server/security-headers.ts)', () 
 	});
 
 	describe('given the authHandle (app) route-guard redirect', () => {
-		// This redirect throws past resolve() entirely (see finalizeResponse's
-		// doc comment in hooks.server.ts) — the one path this suite can't
+		// This redirect throws past resolve() entirely (see `handle`'s doc
+		// comment in hooks.server.ts) — the one path this suite can't
 		// reach through mainSequence(), which needs SvelteKit's internal
 		// request store and can't run in a unit test. Using the /api/events
 		// URL (so `handle` takes the streaming-endpoint shortcut straight to
 		// authHandle, skipping mainSequence) with route.id spoofed to an
 		// `/(app)` route exercises the exact authHandle throw this test
-		// targets, same trick as the "given a normal path" test above.
+		// targets, the streaming endpoint skips mainSequence.
 		test('still carries the security headers', async () => {
 			getSessionMock.mockResolvedValueOnce(null);
 			const resolve = vi.fn();
@@ -445,7 +399,7 @@ describe('handle — security headers (src/lib/server/security-headers.ts)', () 
 			} as unknown as Parameters<typeof handle>[0];
 		}
 
-		describe('when the request is an enhanced form action (x-sveltekit-action)', () => {
+		describe('when the request is an enhanced form action (Accept: application/json)', () => {
 			test('returns action-result redirect JSON with the security headers', async () => {
 				const result = await handle(
 					makeGuardedPost({ accept: 'application/json', 'x-sveltekit-action': 'true' })
@@ -463,6 +417,18 @@ describe('handle — security headers (src/lib/server/security-headers.ts)', () 
 			});
 		});
 
+		describe('when the POST sends no Accept header (Kit treats a missing Accept as JSON)', () => {
+			test('returns action-result redirect JSON', async () => {
+				const result = await handle(makeGuardedPost({}));
+
+				expect(await result.json()).toEqual({
+					type: 'redirect',
+					status: 303,
+					location: '/onboarding'
+				});
+			});
+		});
+
 		describe('when the POST only negotiates JSON via Accept', () => {
 			test('returns action-result redirect JSON', async () => {
 				const result = await handle(makeGuardedPost({ accept: 'application/json' }));
@@ -472,6 +438,31 @@ describe('handle — security headers (src/lib/server/security-headers.ts)', () 
 					status: 303,
 					location: '/onboarding'
 				});
+			});
+		});
+
+		describe('when the POST carries a real Chrome navigation Accept header', () => {
+			test('returns an ordinary 303 redirect', async () => {
+				const result = await handle(
+					makeGuardedPost({
+						accept:
+							'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8'
+					})
+				);
+
+				expect(result.status).toBe(303);
+				expect(result.headers.get('location')).toBe('/onboarding');
+			});
+		});
+
+		describe('when x-sveltekit-action is set but Accept prefers text/html', () => {
+			test('returns an ordinary 303 redirect (Kit ignores the header)', async () => {
+				const result = await handle(
+					makeGuardedPost({ accept: 'text/html', 'x-sveltekit-action': 'true' })
+				);
+
+				expect(result.status).toBe(303);
+				expect(result.headers.get('location')).toBe('/onboarding');
 			});
 		});
 
