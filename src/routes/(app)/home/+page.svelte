@@ -1,6 +1,6 @@
 <script lang="ts">
 	import * as m from '#lib/paraglide/messages.js';
-	import { goto, invalidateAll } from '$app/navigation';
+	import { goto, refreshAll } from '$app/navigation';
 	import { sseManager } from '#lib/sse-client.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
@@ -9,7 +9,7 @@
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
 	import { NavMenu } from '#lib/components/ui/nav-menu/index.js';
 
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { formatTimeRemaining, remainingSeconds } from '#lib/format-time.js';
 	import { now } from '#lib/now.svelte.js';
@@ -45,13 +45,13 @@
 	$effect(() => {
 		return sseManager.on({
 			onQrCompleted: () => {
-				invalidateAll();
+				refreshAll();
 			},
 			onQrDeclined: () => {
-				invalidateAll();
+				refreshAll();
 			},
 			onReusablePayment: () => {
-				invalidateAll();
+				refreshAll();
 			}
 		});
 	});

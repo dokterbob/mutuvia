@@ -19,7 +19,7 @@
 // behalf; forwarded envelopes still cost nothing beyond Sentry's own
 // quota/ingestion limits for the configured project.
 
-import { env as publicEnv } from '$env/dynamic/public';
+import { PUBLIC_SENTRY_DSN } from '$app/env/public';
 import { config } from '#lib/config.js';
 import {
 	dsnProjectId,
@@ -29,7 +29,7 @@ import {
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request, url }) => {
-	const configuredDsnRaw = publicEnv.PUBLIC_SENTRY_DSN;
+	const configuredDsnRaw = PUBLIC_SENTRY_DSN;
 
 	if (!configuredDsnRaw) {
 		return new Response('Not configured', { status: 404 });

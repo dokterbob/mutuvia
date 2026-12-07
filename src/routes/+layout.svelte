@@ -1,9 +1,8 @@
 <script lang="ts">
 	import './layout.css';
-	import '@fontsource-variable/noto-sans';
 	import { onMount } from 'svelte';
 	import { navigating, page } from '$app/state';
-	import { dev } from '$app/environment';
+	import { dev } from '$app/env';
 	import { Toaster } from '#lib/components/ui/sonner/index.js';
 
 	let { data, children } = $props();
@@ -28,7 +27,7 @@
 	<meta name="twitter:image" content={ogImage} />
 </svelte:head>
 
-{#if navigating}
+{#if navigating.to}
 	<div
 		class="pointer-events-none fixed inset-x-0 top-0 z-50 h-1 animate-pulse bg-[#2D4A32]"
 		aria-hidden="true"

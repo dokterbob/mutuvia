@@ -15,7 +15,7 @@ vi.mock('$app/forms', () => ({
 vi.mock('#lib/push-subscribe.js', () => ({ subscribeToPush: vi.fn().mockResolvedValue(false) }));
 vi.mock('#lib/sse-client.js', () => ({ sseManager: { on: vi.fn().mockReturnValue(vi.fn()) } }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$app/environment', () => ({ browser: false }));
+vi.mock('$app/env', () => ({ browser: false }));
 vi.mock('qrcode', () => ({
 	default: { toDataURL: vi.fn().mockResolvedValue('data:image/png;base64,test') }
 }));

@@ -44,7 +44,7 @@ export const EXPIRED_GRACE_SECONDS = 900;
 
 export type AcceptIntentMode = 'fast' | 'full';
 
-type CookieOptions = Parameters<Cookies['set']>[2];
+type CookieOptions = NonNullable<Parameters<Cookies['set']>[2]>;
 
 /** The shared cookie policy for every QR return cookie. */
 export function qrCookieOptions(maxAge?: number): CookieOptions {

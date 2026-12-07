@@ -72,7 +72,7 @@ vi.mock('better-auth/svelte-kit', () => ({
 	svelteKitHandler: svelteKitHandlerMock
 }));
 
-vi.mock('$app/environment', () => ({
+vi.mock('$app/env', () => ({
 	building: false
 }));
 
@@ -164,6 +164,62 @@ describe('authHandle', () => {
 		expect(getSessionMock).not.toHaveBeenCalled();
 		expect(resolve).toHaveBeenCalledOnce();
 		expect(svelteKitHandlerMock).not.toHaveBeenCalled();
+	});
+});
+
+describe('authHandle — trusted client IP header', () => {
+	const HEADER = 'x-mutuvia-client-ip';
+
+	// Drop queued *Once implementations left unconsumed by earlier tests.
+	beforeEach(() => getSessionMock.mockReset());
+
+	function makeIpEvent(clientSuppliedValue?: string) {
+		const headers = new Headers({ host: 'example.test' });
+		if (clientSuppliedValue) headers.set(HEADER, clientSuppliedValue);
+		const resolve = vi.fn(async () => new Response('ok'));
+		const input = {
+			event: {
+				url: new URL('https://example.test/api/things'),
+				request: new Request('https://example.test/api/things', { headers }),
+				route: { id: '/api/things' },
+				locals: {},
+				getClientAddress: () => '203.0.113.7'
+			},
+			resolve
+		} as unknown as Parameters<typeof authHandle>[0];
+		return { input, resolve };
+	}
+
+	test('passes svelteKitHandler an event whose request carries the resolved address', async () => {
+		getSessionMock.mockResolvedValueOnce(null);
+		const { input } = makeIpEvent();
+
+		await authHandle(input);
+
+		const passed = svelteKitHandlerMock.mock.calls[0][0].event as { request: Request };
+		expect(passed.request.headers.get(HEADER)).toBe('203.0.113.7');
+	});
+
+	test('passes the same trusted value to the getSession lookup', async () => {
+		getSessionMock.mockResolvedValueOnce(null);
+		const { input } = makeIpEvent();
+
+		await authHandle(input);
+
+		const { headers } = getSessionMock.mock.calls[0][0] as { headers: Headers };
+		expect(headers.get(HEADER)).toBe('203.0.113.7');
+	});
+
+	test('replaces a client-supplied value instead of trusting it', async () => {
+		getSessionMock.mockResolvedValueOnce(null);
+		const { input } = makeIpEvent('198.51.100.66');
+
+		await authHandle(input);
+
+		const passed = svelteKitHandlerMock.mock.calls[0][0].event as { request: Request };
+		expect(passed.request.headers.get(HEADER)).toBe('203.0.113.7');
+		const { headers } = getSessionMock.mock.calls[0][0] as { headers: Headers };
+		expect(headers.get(HEADER)).toBe('203.0.113.7');
 	});
 });
 

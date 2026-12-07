@@ -9,9 +9,9 @@ import { render, cleanup } from '@testing-library/svelte';
 import { tick } from 'svelte';
 
 vi.mock('#lib/sse-client.js', () => ({ sseManager: { on: vi.fn().mockReturnValue(vi.fn()) } }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidateAll: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), refreshAll: vi.fn() }));
 vi.mock('$app/forms', () => ({ enhance: vi.fn().mockReturnValue({ destroy: vi.fn() }) }));
-vi.mock('$app/environment', () => ({ browser: false }));
+vi.mock('$app/env', () => ({ browser: false }));
 vi.mock('#lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
 vi.mock('#lib/paraglide/messages.js', () => ({
 	home_greeting_morning: ({ name }: { name: string }) => `Good morning, ${name}`,

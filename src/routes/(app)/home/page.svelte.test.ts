@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Tests for SSE-driven invalidateAll() reactivity on the home page.
-// The home page registers handlers via sseManager.on() that call invalidateAll()
+// Tests for SSE-driven refreshAll() reactivity on the home page.
+// The home page registers handlers via sseManager.on() that call refreshAll()
 // when qr_completed or qr_declined events fire, keeping balance and transactions current.
 
 import { vi, describe, it, expect, beforeEach } from 'vitest';
@@ -20,14 +20,14 @@ vi.mock('#lib/sse-client.js', () => ({
 
 vi.mock('$app/navigation', () => ({
 	goto: vi.fn(),
-	invalidateAll: vi.fn()
+	refreshAll: vi.fn()
 }));
 
 vi.mock('$app/forms', () => ({
 	enhance: vi.fn().mockReturnValue({ destroy: vi.fn() })
 }));
 
-vi.mock('$app/environment', () => ({ browser: false }));
+vi.mock('$app/env', () => ({ browser: false }));
 
 const { toastSuccess } = vi.hoisted(() => ({ toastSuccess: vi.fn() }));
 vi.mock('svelte-sonner', () => ({ toast: { success: toastSuccess } }));
@@ -105,7 +105,7 @@ const mockData = {
 // Tests
 // ---------------------------------------------------------------------------
 
-describe('home page – SSE-driven invalidateAll()', () => {
+describe('home page – SSE-driven refreshAll()', () => {
 	beforeEach(() => {
 		onSpy.mockClear();
 		cleanupSpy.mockClear();
@@ -121,8 +121,8 @@ describe('home page – SSE-driven invalidateAll()', () => {
 		expect(typeof handlers.onQrDeclined).toBe('function');
 	});
 
-	it('calls invalidateAll when qr_completed fires', async () => {
-		const { invalidateAll } = await import('$app/navigation');
+	it('calls refreshAll when qr_completed fires', async () => {
+		const { refreshAll } = await import('$app/navigation');
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		render(HomePage, { props: { data: mockData as any } });
 
@@ -135,18 +135,18 @@ describe('home page – SSE-driven invalidateAll()', () => {
 			formattedAmount: '€10.00'
 		});
 
-		expect(invalidateAll).toHaveBeenCalled();
+		expect(refreshAll).toHaveBeenCalled();
 	});
 
-	it('calls invalidateAll when qr_declined fires', async () => {
-		const { invalidateAll } = await import('$app/navigation');
+	it('calls refreshAll when qr_declined fires', async () => {
+		const { refreshAll } = await import('$app/navigation');
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		render(HomePage, { props: { data: mockData as any } });
 
 		const handlers = onSpy.mock.calls[0][0];
 		handlers.onQrDeclined!({ type: 'qr_declined', id: 'evt-2', qrId: 'qr-1' });
 
-		expect(invalidateAll).toHaveBeenCalled();
+		expect(refreshAll).toHaveBeenCalled();
 	});
 
 	it('cleans up SSE handler on unmount', () => {

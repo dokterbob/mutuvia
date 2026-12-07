@@ -4,7 +4,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { config } from '#lib/config.js';
 
 /**
- * Makes `event.request` carry a trustworthy client IP under
+ * Returns a copy of `event` whose `request` carries a trustworthy client IP under
  * `config.trustedIpHeader` — the header Better Auth is configured to read
  * for rate-limit bucketing (`advanced.ipAddress.ipAddressHeaders` in
  * auth.ts). Always strips any client-supplied value of that same header
@@ -20,10 +20,16 @@ import { config } from '#lib/config.js';
  * reverse proxy — see README's "Reverse proxy / client IP" section and the
  * startup warning in `validateConfig()`.
  *
- * Reconstructs the Request (rather than mutating `event.request.headers` in
- * place) to avoid depending on whether the runtime's `Headers` instance for
- * an incoming request happens to be mutable — `new Request(old, {headers})`
- * is guaranteed to work regardless, and preserves method/body/etc.
+ * SvelteKit 3 types `event.request` as read-only, so rather than assigning to
+ * it this returns a derived event (`{ ...event, request }`) that the caller
+ * must use for everything downstream — including `resolve(event)`, which is
+ * how load functions, actions and endpoints see the trusted header too. All
+ * other event members (`locals`, `cookies`, `getClientAddress`, ...) are the
+ * same references, so state written through either event is shared. The
+ * Request is reconstructed (rather than mutating `request.headers` in place)
+ * to avoid depending on whether the runtime's `Headers` instance for an
+ * incoming request happens to be mutable — `new Request(old, {headers})` is
+ * guaranteed to work regardless, and preserves method/body/etc.
  *
  * When the client address can't be resolved: svelte-adapter-bun's
  * `getClientAddress()` throws when `ADDRESS_HEADER` is configured but absent
@@ -33,12 +39,13 @@ import { config } from '#lib/config.js';
  * Only Better Auth's own HTTP routes (`/api/auth/*`, its default basePath,
  * which `svelteKitHandler` dispatches to) consume this header, for rate
  * limiting and the Prelude IP signal. So:
- * - on those routes we keep failing closed and rethrow, because continuing
+ * - on those routes we keep failing closed (rethrowing, or throwing when the
+ *   address comes back empty/undefined), because continuing
  *   without the header would make Better Auth skip rate limiting entirely;
  * - everywhere else we continue with the header absent. A client-supplied
  *   value is still always stripped, so it can never pose as the trusted one.
  */
-export function applyTrustedIpHeader(event: RequestEvent): void {
+export function withTrustedIpHeader<E extends RequestEvent>(event: E): E {
 	const headerName = config.trustedIpHeader;
 	const headers = new Headers(event.request.headers);
 	headers.delete(headerName);
@@ -48,8 +55,15 @@ export function applyTrustedIpHeader(event: RequestEvent): void {
 	} catch (err) {
 		if (isBetterAuthPath(event.url.pathname)) throw err;
 	}
-	if (address !== undefined) headers.set(headerName, address);
-	event.request = new Request(event.request, { headers });
+	// adapter-bun's getClientAddress() returns `undefined` (rather than
+	// throwing) when ADDRESS_HEADER is unset and the peer has no IP, e.g. a
+	// unix socket. Treat that exactly like a throw: fail closed on Better Auth
+	// routes, otherwise Better Auth would skip rate limiting.
+	if (!address && isBetterAuthPath(event.url.pathname)) {
+		throw new Error('Client address could not be determined for a Better Auth request');
+	}
+	if (address) headers.set(headerName, address);
+	return { ...event, request: new Request(event.request, { headers }) };
 }
 
 const BETTER_AUTH_BASE_PATH = '/api/auth';

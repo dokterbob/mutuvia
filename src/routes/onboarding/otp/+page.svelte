@@ -27,7 +27,7 @@
 			if (result.error) {
 				authError = otpVerifyErrorMessage(result.error);
 			} else {
-				goto('/onboarding/verified', { invalidateAll: true });
+				goto('/onboarding/verified', { refreshAll: true });
 			}
 		} finally {
 			isLoading = false;

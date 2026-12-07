@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { env } from '$env/dynamic/private';
-import { env as publicEnv } from '$env/dynamic/public';
-import { dev } from '$app/environment';
+import * as env from '$app/env/private';
+import * as publicEnv from '$app/env/public';
+import { dev } from '$app/env';
 import { isValidHostPattern } from '#lib/server/push-endpoint.js';
 import { getCountries, type CountryCode } from 'libphonenumber-js';
 import { parseSentryTracesSampleRate } from '#lib/sentry-config.js';
@@ -120,7 +120,7 @@ export const config = {
 	get appUrl() {
 		return env.APP_URL || env.RENDER_EXTERNAL_URL || 'http://localhost:5173';
 	},
-	// Fails CLOSED: a built server (`dev` false — see $app/environment,
+	// Fails CLOSED: a built server (`dev` false — see $app/env,
 	// resolved correctly at Vite's build stage regardless of the
 	// svelte-adapter-bun/NODE_ENV bake story below) is treated as production
 	// UNLESS runtime NODE_ENV explicitly says otherwise (`development` or
@@ -128,7 +128,7 @@ export const config = {
 	// NOT silently skip validateConfig()'s checks. `bun run dev` (`dev`
 	// true) is never production, regardless of NODE_ENV.
 	//
-	// Deliberately reads `env.NODE_ENV` from `$env/dynamic/private` (never
+	// Deliberately reads `env.NODE_ENV` from `$app/env/private` (never
 	// inlined at build time) rather than a bare `process.env.NODE_ENV`
 	// reference — the production bundler (rolldown, via svelte-adapter-bun)
 	// statically replaces bare `process.env.NODE_ENV` reads with a literal

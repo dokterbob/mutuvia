@@ -37,7 +37,7 @@ const { TEST_DB_FILE, configMock } = vi.hoisted(() => ({
 }));
 
 // See settlement.sqlite.test.ts for why this must go through a `#lib/config`
-// mock rather than mutating `process.env` (SvelteKit's `$env/dynamic/private`
+// mock rather than mutating `process.env` (SvelteKit's `$app/env/private`
 // snapshot story) — and why DEV_LOG_OTP-equivalent (`devLogOtp: true`) is set
 // here: with no Prelude/SMTP configured, leaving it false would make
 // `sendOTP`/`sendVerificationOTP` throw on every call. Better Auth only logs

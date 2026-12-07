@@ -1,8 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
 	import * as m from '#lib/paraglide/messages.js';
-	import { env } from '$env/dynamic/public';
-	import { browser } from '$app/environment';
+	import { PUBLIC_APP_NAME } from '$app/env/public';
+	import { browser } from '$app/env';
 	import { UseInstallPrompt } from '#lib/hooks/use-install-prompt.svelte.js';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
@@ -42,7 +42,7 @@
 				</div>
 				<div class="min-w-0 flex-1">
 					<Dialog.Title class="text-sm">
-						{m.install_banner_title({ appName: env.PUBLIC_APP_NAME || 'Mutuvia' })}
+						{m.install_banner_title({ appName: PUBLIC_APP_NAME || 'Mutuvia' })}
 					</Dialog.Title>
 					<Dialog.Description class="text-xs">
 						{#if prompt.isIOS}

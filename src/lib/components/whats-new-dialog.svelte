@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
 	import * as m from '#lib/paraglide/messages.js';
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import * as Dialog from '#lib/components/ui/dialog/index.js';
 	import { getUnseenEntries } from '#lib/whats-new.js';

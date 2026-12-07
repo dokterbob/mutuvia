@@ -49,7 +49,7 @@ vi.mock('#lib/whats-new.js', () => ({
 	getUnseenEntries: () => []
 }));
 
-vi.mock('$app/environment', () => ({ browser: true }));
+vi.mock('$app/env', () => ({ browser: true }));
 
 // Configurable page URL so individual tests can simulate different routes.
 const pageUrl = { pathname: '/home' };

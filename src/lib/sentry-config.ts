@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //
 // Isomorphic, pure — used by both src/hooks.client.ts (reads
-// `$env/dynamic/public` directly) and src/instrumentation.server.ts (reads
-// `process.env` directly, since it runs too early for SvelteKit's env
-// modules — see that file's own comment), plus `#lib/config`'s
+// `$app/env/public` directly) and src/instrumentation.server.ts (reads
+// `process.env` directly, since instrumentation must not depend on Kit's
+// module graph — see that file's own comment), plus `#lib/config`'s
 // `sentryTracesSampleRate` getter (for the boot-time validateConfig() check).
 // All three must agree on the same default and the same validation, so the
 // parsing lives in exactly one place.

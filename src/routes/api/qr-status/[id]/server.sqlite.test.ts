@@ -25,7 +25,7 @@ import * as schema from '#lib/server/schema.sqlite.js';
 
 // Must go through a `#lib/config` mock, not `process.env` — see the longer
 // explanation in settlement.sqlite.test.ts. In short: SvelteKit's
-// `$env/dynamic/private` snapshots env vars once at Vite startup (from
+// `$app/env/private` snapshots env vars once at Vite startup (from
 // `.env.test`), so mutating `process.env` here would have no effect and this
 // file would silently share e2e's test.db with any other real-DB test file
 // running in the same process.

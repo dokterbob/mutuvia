@@ -19,7 +19,7 @@
 	// again with a *new* object literal on every component mount would drop
 	// that cache and force a full WASM re-instantiation each time the user
 	// re-opens the scanner.
-	setZXingModuleOverrides({ locateFile: (path) => `/wasm/${path}` });
+	setZXingModuleOverrides({ locateFile: (path: string) => `/wasm/${path}` });
 </script>
 
 <script lang="ts">

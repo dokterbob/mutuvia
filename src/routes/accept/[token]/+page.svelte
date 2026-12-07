@@ -2,7 +2,7 @@
 	import * as m from '#lib/paraglide/messages.js';
 	import { enhance } from '$app/forms';
 	import { page } from '$app/state';
-	import { env } from '$env/dynamic/public';
+	import { PUBLIC_APP_NAME } from '$app/env/public';
 	import { Button } from '#lib/components/ui/button/index.js';
 	import { Card } from '#lib/components/ui/card/index.js';
 	import CheckIcon from '@lucide/svelte/icons/check';
@@ -30,7 +30,7 @@
 	// "Finishing…" until it settles (→ redirect) or fails (→ error + buttons).
 	let finishing = $derived(autoSubmitted && !form?.error);
 
-	const appName = env.PUBLIC_APP_NAME || 'Mutuvia';
+	const appName = PUBLIC_APP_NAME || 'Mutuvia';
 
 	const ogTitle = $derived(
 		data.expired || data.selfAccept

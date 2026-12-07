@@ -7,9 +7,7 @@ const { fetchMock, DSN } = vi.hoisted(() => ({
 	DSN: 'https://abc123@o123456.ingest.sentry.io/1234567'
 }));
 
-vi.mock('$env/dynamic/public', () => ({
-	env: { PUBLIC_SENTRY_DSN: DSN }
-}));
+vi.mock('$app/env/public', () => ({ PUBLIC_SENTRY_DSN: DSN }));
 
 vi.mock('#lib/config.js', () => ({
 	config: { sentryTunnelMaxBodyBytes: 5_000_000, sentryTunnelUpstreamTimeoutMs: 5_000 }

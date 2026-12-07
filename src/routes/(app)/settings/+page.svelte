@@ -1,7 +1,7 @@
 <script lang="ts">
 	import * as m from '#lib/paraglide/messages.js';
 	import { getLocale, setLocale, locales, isLocale } from '#lib/paraglide/runtime.js';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import { enhance } from '$app/forms';
 	import { onDestroy } from 'svelte';
 	import { authClient } from '#lib/auth-client.js';
@@ -82,7 +82,7 @@
 				emailError = otpVerifyErrorMessage(error);
 			} else {
 				emailState = 'success';
-				await invalidateAll();
+				await refreshAll();
 				clearTimeout(emailResetTimer);
 				emailResetTimer = setTimeout(() => {
 					emailState = 'idle';
@@ -143,7 +143,7 @@
 				phoneError = otpVerifyErrorMessage(error);
 			} else {
 				phoneState = 'success';
-				await invalidateAll();
+				await refreshAll();
 				clearTimeout(phoneResetTimer);
 				phoneResetTimer = setTimeout(() => {
 					phoneState = 'idle';

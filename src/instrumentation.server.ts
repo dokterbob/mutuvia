@@ -6,12 +6,13 @@ import { safeScrubSentryEvent, type ScrubbableSentryEvent } from '#lib/sentry-sc
 
 const dsn = process.env.PUBLIC_SENTRY_DSN;
 
-// Reads `process.env` directly rather than `#lib/config`/`$env/dynamic/*`,
-// matching the existing PUBLIC_SENTRY_DSN line above: this file runs via
-// SvelteKit's server instrumentation hook (src/instrumentation.server.ts is
-// picked up automatically in Kit 3), earlier than
-// SvelteKit's own env modules are guaranteed to be ready — see
-// the comment in vite.config.ts's `csp` option for related env-timing notes.
+// Reads `process.env` directly rather than `#lib/config`/`$app/env/*`,
+// matching the PUBLIC_SENTRY_DSN line above. SvelteKit loads this file
+// automatically as its server instrumentation module, and it must not depend
+// on Kit's module graph: `$app/env/*` and `#lib/config` pull in SvelteKit's
+// generated modules and the rest of the app. Kit keeps instrumentation free of
+// application modules on purpose (see the `external: ['@opentelemetry/api']`
+// comment in @sveltejs/kit's vite plugin).
 if (dsn) {
 	Sentry.init({
 		dsn,

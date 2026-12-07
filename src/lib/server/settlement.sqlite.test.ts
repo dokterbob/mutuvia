@@ -26,7 +26,7 @@ import * as qrExpiry from './qr-expiry';
 // file's schema with the real migrations before each test.
 //
 // This MUST go through a `#lib/config` mock, not `process.env` — SvelteKit's
-// `$env/dynamic/private` snapshots env vars once at Vite startup (from
+// `$app/env/private` snapshots env vars once at Vite startup (from
 // `.env.test`, which sets DB_FILE_NAME=test.db for Playwright), so mutating
 // `process.env` from inside a test file has no effect on `config.dbFileName`
 // and this file would silently share e2e's test.db with any other real-DB

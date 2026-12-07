@@ -5,16 +5,16 @@ import { auth } from '#lib/server/auth.js';
 import { db, sqlite } from '#lib/server/db.js';
 import { appUsers } from '#lib/server/schema.js';
 import { eq } from 'drizzle-orm';
-import { isRedirect, json, redirect, type Handle, type ServerInit } from '@sveltejs/kit';
+import { isRedirect, json, redirect } from '@sveltejs/kit';
 import { config, validateConfig } from '#lib/config.js';
-import { sequence } from '@sveltejs/kit/hooks';
+import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
-import { building } from '$app/environment';
+import { building } from '$app/env';
 import { getSessionUnlessSentryTunnel } from '#lib/server/sentry.js';
 import { isStreamingEndpoint } from '#lib/server/sse-middleware.js';
 import { extractAcceptUrl } from '#lib/share-url.js';
-import { applyTrustedIpHeader } from '#lib/server/trusted-ip.js';
+import { withTrustedIpHeader } from '#lib/server/trusted-ip.js';
 import { applySecurityHeaders } from '#lib/server/security-headers.js';
 
 /**
@@ -75,10 +75,12 @@ const i18nHandle: Handle = ({ event, resolve }) => {
 	});
 };
 
-export const authHandle: Handle = async ({ event, resolve }) => {
+export const authHandle: Handle = async ({ event: incomingEvent, resolve }) => {
 	// Must happen before ANY call that reaches Better Auth (including the
-	// getSession below) — see trusted-ip.ts for why.
-	applyTrustedIpHeader(event);
+	// getSession below) — see trusted-ip.ts for why. `event.request` is
+	// read-only in SvelteKit 3, so everything below (and `resolve`) works on
+	// the derived event it returns.
+	const event = withTrustedIpHeader(incomingEvent);
 
 	const sessionLookup = await getSessionUnlessSentryTunnel(event.url.pathname, () =>
 		auth.api.getSession({ headers: event.request.headers })

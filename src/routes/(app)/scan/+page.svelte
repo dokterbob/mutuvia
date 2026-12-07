@@ -3,23 +3,35 @@
 	import { goto } from '$app/navigation';
 	import QrScanner from '#lib/components/qr-scanner.svelte';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
-	import { parsePaymentUrl } from './url-validator';
+	import { isRouteMissingError, parsePaymentUrl } from './url-validator';
 
 	let invalidMessage: string | undefined = $state();
 	let invalidTimeout: ReturnType<typeof setTimeout> | undefined;
 
-	function handleScan(data: string): boolean {
-		const path = parsePaymentUrl(data);
-		if (path) {
-			goto(path);
-			return true;
-		}
-
+	function showInvalid() {
 		invalidMessage = m.scan_invalid_qr();
 		clearTimeout(invalidTimeout);
 		invalidTimeout = setTimeout(() => {
 			invalidMessage = undefined;
 		}, 3000);
+	}
+
+	function handleScan(data: string): boolean {
+		const path = parsePaymentUrl(data);
+		if (path) {
+			// SvelteKit 3's goto() rejects when the path doesn't resolve to a route
+			// within the app — treat that like any other invalid scan. It also
+			// rejects when a navigation is cancelled or superseded; those are not
+			// invalid scans, so they are ignored. (parsePaymentUrl only returns
+			// /accept/* and /send/*, which always have a route, so a route miss is
+			// purely defensive today.)
+			goto(path).catch((err) => {
+				if (isRouteMissingError(err)) showInvalid();
+			});
+			return true;
+		}
+
+		showInvalid();
 		return false;
 	}
 </script>

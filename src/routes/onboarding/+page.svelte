@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import * as m from '#lib/paraglide/messages.js';
 	import { Button } from '#lib/components/ui/button/index.js';
@@ -27,7 +27,7 @@
 				/>
 			</svg>
 		</div>
-		<span class="font-serif text-lg text-[#1E2820]">{$page.data.appName ?? 'Mutuvia'}</span>
+		<span class="font-serif text-lg text-[#1E2820]">{page.data.appName ?? 'Mutuvia'}</span>
 	</div>
 
 	<p class="mb-2.5 text-[10.5px] font-medium tracking-[0.2em] text-[#7A9E7E] uppercase">

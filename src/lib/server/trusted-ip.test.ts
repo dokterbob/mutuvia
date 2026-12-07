@@ -7,7 +7,7 @@ vi.mock('#lib/config.js', () => ({
 }));
 
 import type { RequestEvent } from '@sveltejs/kit';
-import { applyTrustedIpHeader } from './trusted-ip';
+import { withTrustedIpHeader } from './trusted-ip';
 
 const HEADER = 'x-mutuvia-client-ip';
 
@@ -36,14 +36,30 @@ function missingAddressHeader(): string {
 	);
 }
 
-describe('applyTrustedIpHeader', () => {
+describe('withTrustedIpHeader', () => {
 	describe('when the client address resolves', () => {
 		test('replaces any client-supplied value with the resolved address', () => {
 			const event = makeEvent('/api/auth/sign-in/email-otp', () => '203.0.113.7');
 
-			applyTrustedIpHeader(event);
+			const result = withTrustedIpHeader(event);
 
-			expect(event.request.headers.get(HEADER)).toBe('203.0.113.7');
+			expect(result.request.headers.get(HEADER)).toBe('203.0.113.7');
+		});
+	});
+
+	describe('when getClientAddress returns undefined (e.g. a unix socket peer)', () => {
+		test('on a Better Auth route, fails closed instead of skipping rate limiting', () => {
+			const event = makeEvent('/api/auth/sign-in/email-otp', () => undefined as unknown as string);
+
+			expect(() => withTrustedIpHeader(event)).toThrow(/Client address/);
+		});
+
+		test('on another route, continues with the header stripped rather than client-controlled', () => {
+			const event = makeEvent('/api/health', () => undefined as unknown as string);
+
+			const result = withTrustedIpHeader(event);
+
+			expect(result.request.headers.has(HEADER)).toBe(false);
 		});
 	});
 
@@ -52,8 +68,9 @@ describe('applyTrustedIpHeader', () => {
 			test('does not throw, and leaves the trusted header unset rather than client-controlled', () => {
 				const event = makeEvent('/api/health', missingAddressHeader);
 
-				expect(() => applyTrustedIpHeader(event)).not.toThrow();
-				expect(event.request.headers.has(HEADER)).toBe(false);
+				let result: RequestEvent | undefined;
+				expect(() => (result = withTrustedIpHeader(event))).not.toThrow();
+				expect(result?.request.headers.has(HEADER)).toBe(false);
 			});
 		});
 
@@ -61,13 +78,13 @@ describe('applyTrustedIpHeader', () => {
 			test('fails closed by rethrowing, so rate limiting is never silently skipped', () => {
 				const event = makeEvent('/api/auth/sign-in/email-otp', missingAddressHeader);
 
-				expect(() => applyTrustedIpHeader(event)).toThrow(/Address header/);
+				expect(() => withTrustedIpHeader(event)).toThrow(/Address header/);
 			});
 
 			test('treats the bare base path as a Better Auth route too', () => {
 				const event = makeEvent('/api/auth', missingAddressHeader);
 
-				expect(() => applyTrustedIpHeader(event)).toThrow(/Address header/);
+				expect(() => withTrustedIpHeader(event)).toThrow(/Address header/);
 			});
 		});
 
@@ -75,7 +92,7 @@ describe('applyTrustedIpHeader', () => {
 			test('is not treated as a Better Auth route', () => {
 				const event = makeEvent('/api/authz-debug', missingAddressHeader);
 
-				expect(() => applyTrustedIpHeader(event)).not.toThrow();
+				expect(() => withTrustedIpHeader(event)).not.toThrow();
 			});
 		});
 	});

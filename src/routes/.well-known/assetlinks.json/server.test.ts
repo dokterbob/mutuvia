@@ -37,7 +37,8 @@ describe('GET /.well-known/assetlinks.json', () => {
 		test('when requested, then responds 404', async () => {
 			const err = await catchHttpError(() => GET(event));
 			expect(err.status).toBe(404);
-			expect(err.body).toEqual({ message: 'Digital Asset Links not configured' });
+			// SvelteKit 3: HttpError.body is the full App.Error, so it now includes the status.
+			expect(err.body).toEqual({ status: 404, message: 'Digital Asset Links not configured' });
 		});
 	});
 

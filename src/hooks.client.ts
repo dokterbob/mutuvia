@@ -2,7 +2,7 @@
 
 import { registerSW } from 'virtual:pwa-register';
 import * as Sentry from '@sentry/sveltekit';
-import { env } from '$env/dynamic/public';
+import { PUBLIC_SENTRY_DSN, PUBLIC_SENTRY_TRACES_SAMPLE_RATE } from '$app/env/public';
 import { parseSentryTracesSampleRate } from '#lib/sentry-config.js';
 import { safeScrubSentryEvent, type ScrubbableSentryEvent } from '#lib/sentry-scrub.js';
 
@@ -12,7 +12,7 @@ import { safeScrubSentryEvent, type ScrubbableSentryEvent } from '#lib/sentry-sc
 // messaging channel opening before the SW is fully activated.
 registerSW({ immediate: false });
 
-const dsn = env.PUBLIC_SENTRY_DSN;
+const dsn = PUBLIC_SENTRY_DSN;
 
 // The feedback widget (Sentry.feedbackIntegration) is deliberately NOT
 // registered — verified in a real browser (not assumed) that it cannot work
@@ -67,7 +67,7 @@ if (dsn) {
 		// Shared parser/default with src/instrumentation.server.ts and
 		// #lib/config's sentryTracesSampleRate (used there only for the
 		// boot-time validateConfig() check) — see src/lib/sentry-config.ts.
-		tracesSampleRate: parseSentryTracesSampleRate(env.PUBLIC_SENTRY_TRACES_SAMPLE_RATE),
+		tracesSampleRate: parseSentryTracesSampleRate(PUBLIC_SENTRY_TRACES_SAMPLE_RATE),
 		enableLogs: true,
 		// Shared with instrumentation.server.ts — see src/lib/sentry-scrub.ts
 		// for what this redacts and why (ids in /accept, /send,
