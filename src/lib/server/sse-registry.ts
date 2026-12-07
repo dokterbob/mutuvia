@@ -36,7 +36,7 @@
 // that's a no-op) can't leave a stale entry behind or spin the eviction loop
 // forever.
 
-import type { NotificationEvent } from '$lib/notifications';
+import type { NotificationEvent } from '#lib/notifications.js';
 
 type Controller = ReadableStreamDefaultController<Uint8Array>;
 

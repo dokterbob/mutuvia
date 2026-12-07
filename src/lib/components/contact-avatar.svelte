@@ -1,6 +1,6 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-	import * as Avatar from '$lib/components/ui/avatar';
+	import * as Avatar from '#lib/components/ui/avatar/index.js';
 	let { name, class: className = '' }: { name: string; class?: string } = $props();
 	const initials = $derived(
 		name

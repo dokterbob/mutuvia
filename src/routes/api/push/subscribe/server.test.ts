@@ -60,11 +60,11 @@ const {
 // Module mocks
 // ---------------------------------------------------------------------------
 
-vi.mock('$lib/server/db', () => ({
+vi.mock('#lib/server/db.js', () => ({
 	db: { select: dbSelectMock, insert: dbInsertMock, delete: dbDeleteMock }
 }));
 
-vi.mock('$lib/server/schema', () => ({
+vi.mock('#lib/server/schema.js', () => ({
 	pushSubscriptions: {
 		id: 'pushSubscriptions.id',
 		userId: 'pushSubscriptions.userId',
@@ -73,7 +73,7 @@ vi.mock('$lib/server/schema', () => ({
 	}
 }));
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: { pushEndpointExtraHosts: [] }
 }));
 
@@ -99,7 +99,7 @@ vi.mock('@sveltejs/kit', () => ({
 // Import AFTER mocks
 import { POST as subscribePOST } from './+server';
 import { POST as unsubscribePOST } from '../unsubscribe/+server';
-import { MAX_SUBSCRIPTIONS_PER_USER } from '$lib/server/push-endpoint';
+import { MAX_SUBSCRIPTIONS_PER_USER } from '#lib/server/push-endpoint.js';
 
 // ---------------------------------------------------------------------------
 // Helpers

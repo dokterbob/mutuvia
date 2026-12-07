@@ -1,7 +1,7 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import { goto } from '$app/navigation';
-	import QrScanner from '$lib/components/qr-scanner.svelte';
+	import QrScanner from '#lib/components/qr-scanner.svelte';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import { parsePaymentUrl } from './url-validator';
 

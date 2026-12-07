@@ -2,7 +2,7 @@
 //
 // Real-database tests for settlement.sqlite.ts.
 //
-// These deliberately do NOT mock `$lib/server/db` (or drizzle-orm, or the
+// These deliberately do NOT mock `#lib/server/db` (or drizzle-orm, or the
 // schema) — they run every statement against a real in-memory bun:sqlite
 // database, migrated with the project's actual migrations. This is the only
 // way to catch the original bug: Drizzle's bun-sqlite driver executes
@@ -25,7 +25,7 @@ import * as qrExpiry from './qr-expiry';
 // file per test file run, exactly like production does, then rebuild that
 // file's schema with the real migrations before each test.
 //
-// This MUST go through a `$lib/config` mock, not `process.env` — SvelteKit's
+// This MUST go through a `#lib/config` mock, not `process.env` — SvelteKit's
 // `$env/dynamic/private` snapshots env vars once at Vite startup (from
 // `.env.test`, which sets DB_FILE_NAME=test.db for Playwright), so mutating
 // `process.env` from inside a test file has no effect on `config.dbFileName`
@@ -35,7 +35,7 @@ const { TEST_DB_FILE } = vi.hoisted(() => ({
 	TEST_DB_FILE: `.vitest-settlement-sqlite-${process.pid}.db`
 }));
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: {
 		dbFileName: TEST_DB_FILE,
 		dbProvider: 'sqlite',
@@ -244,7 +244,7 @@ describe('settleOneTimeAccept — real SQLite transaction', () => {
 
 		// Boundary: expiresAt exactly equal to "now" counts as expired (the
 		// claim's SQL condition is `expiresAt IS NULL OR expiresAt > now`, so
-		// equality fails the claim) — see $lib/server/qr-expiry's isExpired(),
+		// equality fails the claim) — see #lib/server/qr-expiry's isExpired(),
 		// which every other expiry check in the app now shares.
 		test('When expiresAt is exactly now → still fails (the <= boundary, not <)', () => {
 			seedOneTimePr('pr-5b', { expiresAt: new Date() });
@@ -385,7 +385,7 @@ describe('settleReusable — real SQLite transaction', () => {
 	});
 
 	// Reusable QRs can now have a real `expiresAt` (previously always null)
-	// — see $lib/server/qr-expiry. `status` on the row stays 'active' even
+	// — see #lib/server/qr-expiry. `status` on the row stays 'active' even
 	// after it expires (nothing auto-transitions it), so this must come from
 	// the `isExpired()` check, not the `status` column.
 	describe('Given an expired reusable payment request', () => {

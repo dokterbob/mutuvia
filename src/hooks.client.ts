@@ -3,8 +3,8 @@
 import { registerSW } from 'virtual:pwa-register';
 import * as Sentry from '@sentry/sveltekit';
 import { env } from '$env/dynamic/public';
-import { parseSentryTracesSampleRate } from '$lib/sentry-config';
-import { safeScrubSentryEvent, type ScrubbableSentryEvent } from '$lib/sentry-scrub';
+import { parseSentryTracesSampleRate } from '#lib/sentry-config.js';
+import { safeScrubSentryEvent, type ScrubbableSentryEvent } from '#lib/sentry-scrub.js';
 
 // Register the service worker for offline support and PWA updates.
 // `immediate: false` defers registration until after the load event, avoiding a
@@ -65,7 +65,7 @@ if (dsn) {
 		// ever wanted again, its compression worker also needs `blob:` in
 		// the CSP's worker-src (vite.config.ts).
 		// Shared parser/default with src/instrumentation.server.ts and
-		// $lib/config's sentryTracesSampleRate (used there only for the
+		// #lib/config's sentryTracesSampleRate (used there only for the
 		// boot-time validateConfig() check) — see src/lib/sentry-config.ts.
 		tracesSampleRate: parseSentryTracesSampleRate(env.PUBLIC_SENTRY_TRACES_SAMPLE_RATE),
 		enableLogs: true,

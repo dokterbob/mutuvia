@@ -2,18 +2,18 @@
 // Live countdown on the Home pending list (user-testing feedback on #141):
 // rows tick off the shared `now` clock and flip to "Expired" once the
 // countdown reaches 0, without a reload. Unlike page.svelte.test.ts, this
-// file does NOT mock $lib/format-time — it runs the real formatter.
+// file does NOT mock #lib/format-time — it runs the real formatter.
 
 import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, cleanup } from '@testing-library/svelte';
 import { tick } from 'svelte';
 
-vi.mock('$lib/sse-client', () => ({ sseManager: { on: vi.fn().mockReturnValue(vi.fn()) } }));
+vi.mock('#lib/sse-client.js', () => ({ sseManager: { on: vi.fn().mockReturnValue(vi.fn()) } }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidateAll: vi.fn() }));
 vi.mock('$app/forms', () => ({ enhance: vi.fn().mockReturnValue({ destroy: vi.fn() }) }));
 vi.mock('$app/environment', () => ({ browser: false }));
-vi.mock('$lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
+vi.mock('#lib/paraglide/messages.js', () => ({
 	home_greeting_morning: ({ name }: { name: string }) => `Good morning, ${name}`,
 	home_greeting_afternoon: ({ name }: { name: string }) => `Good afternoon, ${name}`,
 	home_greeting_evening: ({ name }: { name: string }) => `Good evening, ${name}`,
@@ -48,8 +48,8 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 	time_hours_ago: ({ count }: { count: string }) => `${count}h ago`,
 	time_days_ago: ({ count }: { count: string }) => `${count}d ago`
 }));
-vi.mock('$lib/components/ui/card', () => ({ Card: () => {} }));
-vi.mock('$lib/components/ui/nav-menu', () => ({ NavMenu: () => {} }));
+vi.mock('#lib/components/ui/card/index.js', () => ({ Card: () => {} }));
+vi.mock('#lib/components/ui/nav-menu/index.js', () => ({ NavMenu: () => {} }));
 vi.mock('@lucide/svelte/icons/arrow-up', () => ({ default: () => {} }));
 vi.mock('@lucide/svelte/icons/arrow-down', () => ({ default: () => {} }));
 vi.mock('@lucide/svelte/icons/scan-line', () => ({ default: () => {} }));

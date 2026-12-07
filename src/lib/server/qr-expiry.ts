@@ -12,13 +12,13 @@
 // "expired" in another at the same instant.
 
 import { isNull, gt, or, type AnyColumn, type SQL } from 'drizzle-orm';
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 import {
 	QR_EXPIRY_PRESET_KEYS,
 	QR_EXPIRY_PRESET_SECONDS,
 	DEFAULT_EXPIRY_KEY,
 	type QrExpiryOption
-} from '$lib/qr-expiry';
+} from '#lib/qr-expiry.js';
 
 /** JS-side expiry check — see module doc for the boundary. */
 export function isExpired(expiresAt: Date | null, now: Date = new Date()): boolean {

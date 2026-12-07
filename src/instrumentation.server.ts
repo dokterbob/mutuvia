@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import * as Sentry from '@sentry/bun';
-import { parseSentryTracesSampleRate } from '$lib/sentry-config';
-import { safeScrubSentryEvent, type ScrubbableSentryEvent } from '$lib/sentry-scrub';
+import { parseSentryTracesSampleRate } from '#lib/sentry-config.js';
+import { safeScrubSentryEvent, type ScrubbableSentryEvent } from '#lib/sentry-scrub.js';
 
 const dsn = process.env.PUBLIC_SENTRY_DSN;
 
-// Reads `process.env` directly rather than `$lib/config`/`$env/dynamic/*`,
+// Reads `process.env` directly rather than `#lib/config`/`$env/dynamic/*`,
 // matching the existing PUBLIC_SENTRY_DSN line above: this file runs via
 // SvelteKit's server instrumentation hook (src/instrumentation.server.ts is
 // picked up automatically in Kit 3), earlier than
@@ -35,7 +35,7 @@ if (dsn) {
 		integrations: [
 			Sentry.requestDataIntegration({ include: { cookies: false, data: false, ip: false } })
 		],
-		// Shared parser/default with src/hooks.client.ts and $lib/config's
+		// Shared parser/default with src/hooks.client.ts and #lib/config's
 		// sentryTracesSampleRate (used there only for the boot-time
 		// validateConfig() check) — see src/lib/sentry-config.ts.
 		tracesSampleRate: parseSentryTracesSampleRate(process.env.PUBLIC_SENTRY_TRACES_SAMPLE_RATE),

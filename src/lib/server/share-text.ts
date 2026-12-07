@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import * as m from '$lib/paraglide/messages.js';
-import { baseLocale } from '$lib/paraglide/runtime.js';
-import { config } from '$lib/config';
+import * as m from '#lib/paraglide/messages.js';
+import { baseLocale } from '#lib/paraglide/runtime.js';
+import { config } from '#lib/config.js';
 import { formatAmount } from './currency';
 
 export function shareText(amount: number, note: string | null): string {

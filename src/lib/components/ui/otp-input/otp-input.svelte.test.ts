@@ -4,7 +4,7 @@ import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import OtpInput from './otp-input.svelte';
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
 	otp_resend_prompt: () => "Didn't receive it?",
 	otp_resend: () => 'Resend',
 	otp_countdown: ({ seconds }: { seconds: number }) => `${seconds}s`

@@ -1,28 +1,28 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
-	import { getLocale } from '$lib/paraglide/runtime.js';
+	import * as m from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { flushSync } from 'svelte';
 	import { browser } from '$app/environment';
 	import { enhance } from '$app/forms';
 	import { goto } from '$app/navigation';
-	import { Button } from '$lib/components/ui/button';
-	import * as Dialog from '$lib/components/ui/dialog';
-	import { CopyButton } from '$lib/components/ui/copy-button';
-	import { Card } from '$lib/components/ui/card';
-	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
-	import * as Select from '$lib/components/ui/select';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import * as Dialog from '#lib/components/ui/dialog/index.js';
+	import { CopyButton } from '#lib/components/ui/copy-button/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import * as Select from '#lib/components/ui/select/index.js';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import QrCodeIcon from '@lucide/svelte/icons/qr-code';
 	import ShareIcon from '@lucide/svelte/icons/share';
 	import XIcon from '@lucide/svelte/icons/x';
 	import QRCode from 'qrcode';
-	import { formatTimeRemaining, remainingSeconds } from '$lib/format-time';
-	import { qrExpiryLabel } from '$lib/qr-expiry-labels';
-	import { now } from '$lib/now.svelte';
-	import AdvancedOptions from '$lib/components/advanced-options.svelte';
-	import { sseManager } from '$lib/sse-client';
-	import { subscribeToPush } from '$lib/push-subscribe';
+	import { formatTimeRemaining, remainingSeconds } from '#lib/format-time.js';
+	import { qrExpiryLabel } from '#lib/qr-expiry-labels.js';
+	import { now } from '#lib/now.svelte.js';
+	import AdvancedOptions from '#lib/components/advanced-options.svelte';
+	import { sseManager } from '#lib/sse-client.js';
+	import { subscribeToPush } from '#lib/push-subscribe.js';
 
 	let { data, form } = $props();
 

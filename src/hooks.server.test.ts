@@ -29,7 +29,7 @@ vi.mock('@sentry/sveltekit', () => ({
 	handleErrorWithSentry: vi.fn()
 }));
 
-vi.mock('$lib/server/auth', () => ({
+vi.mock('#lib/server/auth.js', () => ({
 	auth: {
 		api: {
 			getSession: getSessionMock
@@ -37,7 +37,7 @@ vi.mock('$lib/server/auth', () => ({
 	}
 }));
 
-vi.mock('$lib/server/db', () => ({
+vi.mock('#lib/server/db.js', () => ({
 	db: {
 		select: () => ({
 			from: () => ({
@@ -51,7 +51,7 @@ vi.mock('$lib/server/db', () => ({
 	sqlite: null
 }));
 
-vi.mock('$lib/server/schema', () => ({
+vi.mock('#lib/server/schema.js', () => ({
 	appUsers: {}
 }));
 
@@ -59,11 +59,11 @@ vi.mock('drizzle-orm', () => ({
 	eq: vi.fn()
 }));
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: configMock
 }));
 
-vi.mock('$lib/paraglide/server', () => ({
+vi.mock('#lib/paraglide/server.js', () => ({
 	paraglideMiddleware: (request: Request, cb: ({ locale }: { locale: string }) => Response) =>
 		cb({ locale: request.headers.get('x-locale') ?? 'en' })
 }));

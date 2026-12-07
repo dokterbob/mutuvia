@@ -94,7 +94,7 @@ const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 // numbers" (e.g. "2026-11-11" or "10.46.0").
 //
 // 1. E.164 — the format this app actually stores/logs phone numbers in
-//    (see $lib/config's phoneCountryAllowlist / libphonenumber-js usage):
+//    (see #lib/config's phoneCountryAllowlist / libphonenumber-js usage):
 //    a leading '+' is a strong, rare signal that real dates/uuids never
 //    produce, so the middle section can stay loose (international numbers
 //    are written with varying grouping, e.g. "+31 6 12345678").

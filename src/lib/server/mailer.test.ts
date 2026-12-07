@@ -15,7 +15,7 @@ const { mockConfig } = vi.hoisted(() => ({
 	}
 }));
 
-vi.mock('$lib/config', () => ({ config: mockConfig }));
+vi.mock('#lib/config.js', () => ({ config: mockConfig }));
 
 vi.mock('nodemailer', () => ({
 	default: { createTransport: vi.fn(() => ({ sendMail: vi.fn() })) }

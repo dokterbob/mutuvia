@@ -15,7 +15,7 @@
 
 import { db } from './db.sqlite';
 import { paymentRequests, transactions, connections } from './schema.sqlite';
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 import { eq, and, sql } from 'drizzle-orm';
 import type { SettleResult } from './settlement-types';
 import { isExpired, notExpiredCondition } from './qr-expiry';

@@ -2,7 +2,7 @@
 //
 // Expiry presets for QR creation — the client's only vocabulary for
 // requesting a non-default expiry. Isomorphic (no server secrets): the
-// client renders labels from these keys, and `$lib/server/qr-expiry` is the
+// client renders labels from these keys, and `#lib/server/qr-expiry` is the
 // only place a preset key is turned into an actual `expiresAt`. A raw number
 // of seconds is never accepted from the client — see that module's
 // `resolveExpiryPreset()`.
@@ -11,7 +11,7 @@ export type QrExpiryPresetKey = '1h' | '1d' | '3d' | '1w' | '30d' | 'never';
 
 // Synthetic key for the operator-configured default, offered only when it
 // doesn't exactly match one of the presets below (see `getExpiryOptions()`
-// in `$lib/server/qr-expiry`).
+// in `#lib/server/qr-expiry`).
 export const DEFAULT_EXPIRY_KEY = 'default';
 
 export const QR_EXPIRY_PRESET_SECONDS: Record<QrExpiryPresetKey, number | null> = {

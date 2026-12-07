@@ -2,17 +2,17 @@
 
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { db } from '$lib/server/db';
-import { pushSubscriptions } from '$lib/server/schema';
+import { db } from '#lib/server/db.js';
+import { pushSubscriptions } from '#lib/server/schema.js';
 import { and, desc, eq, notInArray } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 import {
 	validatePushEndpoint,
 	validatePushKeys,
 	capUserAgent,
 	MAX_SUBSCRIPTIONS_PER_USER
-} from '$lib/server/push-endpoint';
+} from '#lib/server/push-endpoint.js';
 
 export const POST: RequestHandler = async ({ locals, request }) => {
 	if (!locals.appUser) {

@@ -3,7 +3,7 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 
 const mockConfig = vi.hoisted(() => ({ appUrl: 'https://app.example' }));
-vi.mock('$lib/config', () => ({ config: mockConfig }));
+vi.mock('#lib/config.js', () => ({ config: mockConfig }));
 
 import {
 	qrCookieOptions,

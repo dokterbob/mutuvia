@@ -13,7 +13,7 @@
 // comma decimal separator (e.g. "1,50") was never a legitimate input and is
 // intentionally rejected here rather than guessed at.
 
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 
 // Generous for any real currency amount (the default max transaction amount
 // is 9 digits) while still rejecting pathologically long strings before they

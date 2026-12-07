@@ -2,8 +2,8 @@
 
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { db } from '$lib/server/db';
-import { pushSubscriptions } from '$lib/server/schema';
+import { db } from '#lib/server/db.js';
+import { pushSubscriptions } from '#lib/server/schema.js';
 import { and, eq } from 'drizzle-orm';
 
 export const POST: RequestHandler = async ({ locals, request }) => {

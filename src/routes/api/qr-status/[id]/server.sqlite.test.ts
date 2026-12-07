@@ -10,7 +10,7 @@
 // transaction linked to the request; everyone else gets an indistinguishable
 // 404.
 //
-// These deliberately do NOT mock `$lib/server/db` / `$lib/server/schema` —
+// These deliberately do NOT mock `#lib/server/db` / `#lib/server/schema` —
 // the authorization check joins payment_requests to transactions via a
 // drizzle `and(... or(...))` combinator, which is exactly the kind of query
 // a fully-mocked chain can't exercise faithfully. Run against a real
@@ -21,9 +21,9 @@
 import { describe, test, expect, beforeEach, afterAll, vi } from 'vitest';
 import { rmSync } from 'node:fs';
 import { migrate } from 'drizzle-orm/bun-sqlite/migrator';
-import * as schema from '$lib/server/schema.sqlite';
+import * as schema from '#lib/server/schema.sqlite.js';
 
-// Must go through a `$lib/config` mock, not `process.env` — see the longer
+// Must go through a `#lib/config` mock, not `process.env` — see the longer
 // explanation in settlement.sqlite.test.ts. In short: SvelteKit's
 // `$env/dynamic/private` snapshots env vars once at Vite startup (from
 // `.env.test`), so mutating `process.env` here would have no effect and this
@@ -33,11 +33,11 @@ const { TEST_DB_FILE } = vi.hoisted(() => ({
 	TEST_DB_FILE: `.vitest-qr-status-sqlite-${process.pid}.db`
 }));
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: { dbFileName: TEST_DB_FILE, dbProvider: 'sqlite', unitCode: 'EUR' }
 }));
 
-const { sqlite, db: liveDb } = await import('$lib/server/db.sqlite');
+const { sqlite, db: liveDb } = await import('#lib/server/db.sqlite.js');
 const { GET } = await import('./+server');
 
 function resetSchema() {
@@ -280,7 +280,7 @@ describe('GET /api/qr-status/[id] — authorization [security]', () => {
 	});
 
 	// Boundary: expiresAt exactly equal to "now" counts as expired (`<=`,
-	// not `<`) — see $lib/server/qr-expiry's isExpired().
+	// not `<`) — see #lib/server/qr-expiry's isExpired().
 	describe('Given a one-time request whose expiresAt is exactly now', () => {
 		test("When the initiator polls it → reports status 'expired'", async () => {
 			const now = new Date();

@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import * as m from '$lib/paraglide/messages.js';
-	import { authClient } from '$lib/auth-client';
-	import { otpSendErrorMessage, otpVerifyErrorMessage } from '$lib/otp-error';
-	import { Button } from '$lib/components/ui/button';
-	import { OtpInput } from '$lib/components/ui/otp-input';
+	import * as m from '#lib/paraglide/messages.js';
+	import { authClient } from '#lib/auth-client.js';
+	import { otpSendErrorMessage, otpVerifyErrorMessage } from '#lib/otp-error.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { OtpInput } from '#lib/components/ui/otp-input/index.js';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 
 	let { data } = $props();

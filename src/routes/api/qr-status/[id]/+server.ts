@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { json } from '@sveltejs/kit';
-import { db } from '$lib/server/db';
-import { paymentRequests, transactions, appUsers } from '$lib/server/schema';
+import { db } from '#lib/server/db.js';
+import { paymentRequests, transactions, appUsers } from '#lib/server/schema.js';
 import { eq, and, or } from 'drizzle-orm';
-import { formatAmount } from '$lib/server/currency';
-import { isExpired } from '$lib/server/qr-expiry';
+import { formatAmount } from '#lib/server/currency.js';
+import { isExpired } from '#lib/server/qr-expiry.js';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ params, locals }) => {

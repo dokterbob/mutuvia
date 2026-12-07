@@ -2,7 +2,7 @@
 //
 // Tunnel Sentry envelopes through the app's own origin to bypass ad-blockers.
 // Only forwards envelopes whose DSN host AND project id match the configured
-// PUBLIC_SENTRY_DSN — see $lib/server/sentry-tunnel.ts's isAllowedEnvelopeDsn
+// PUBLIC_SENTRY_DSN — see #lib/server/sentry-tunnel.ts's isAllowedEnvelopeDsn
 // doc comment for why host alone isn't enough.
 //
 // This endpoint is necessarily unauthenticated (it must work for a crash on
@@ -20,8 +20,12 @@
 // quota/ingestion limits for the configured project.
 
 import { env as publicEnv } from '$env/dynamic/public';
-import { config } from '$lib/config';
-import { dsnProjectId, isAllowedEnvelopeDsn, readBodyWithLimit } from '$lib/server/sentry-tunnel';
+import { config } from '#lib/config.js';
+import {
+	dsnProjectId,
+	isAllowedEnvelopeDsn,
+	readBodyWithLimit
+} from '#lib/server/sentry-tunnel.js';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request, url }) => {

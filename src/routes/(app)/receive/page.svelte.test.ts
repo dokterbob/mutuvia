@@ -10,9 +10,9 @@ import ReceivePage from './+page.svelte';
 vi.mock('$app/forms', () => ({
 	enhance: vi.fn().mockReturnValue({ destroy: vi.fn() })
 }));
-vi.mock('$lib/push-subscribe', () => ({ subscribeToPush: vi.fn().mockResolvedValue(false) }));
-vi.mock('$lib/sse-client', () => ({ sseManager: { on: vi.fn().mockReturnValue(vi.fn()) } }));
-vi.mock('$lib/format-time', () => ({
+vi.mock('#lib/push-subscribe.js', () => ({ subscribeToPush: vi.fn().mockResolvedValue(false) }));
+vi.mock('#lib/sse-client.js', () => ({ sseManager: { on: vi.fn().mockReturnValue(vi.fn()) } }));
+vi.mock('#lib/format-time.js', () => ({
 	formatTimeRemaining: () => 'in 10 minutes',
 	remainingSeconds: () => 600,
 	formatDuration: (seconds: number) => `${seconds} seconds`
@@ -22,10 +22,10 @@ vi.mock('$app/environment', () => ({ browser: false }));
 vi.mock('qrcode', () => ({
 	default: { toDataURL: vi.fn().mockResolvedValue('data:image/png;base64,test') }
 }));
-vi.mock('$lib/paraglide/runtime', () => ({
+vi.mock('#lib/paraglide/runtime.js', () => ({
 	getLocale: () => 'en'
 }));
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
 	home_receive: () => 'Receive',
 	receive_helper: () => 'Ask someone to scan this code.',
 	send_amount_label: () => 'Amount',

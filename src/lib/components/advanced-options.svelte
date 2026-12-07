@@ -3,7 +3,7 @@
 	// forms. A native <details> so it works without JS and keeps its fields in
 	// the form (a closed <details> still submits its inputs).
 	import type { Snippet } from 'svelte';
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	let {
 		open = $bindable(false),

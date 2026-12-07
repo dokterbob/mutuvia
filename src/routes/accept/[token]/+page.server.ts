@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { redirect, fail, error } from '@sveltejs/kit';
-import { db } from '$lib/server/db';
-import { paymentRequests } from '$lib/server/schema';
+import { db } from '#lib/server/db.js';
+import { paymentRequests } from '#lib/server/schema.js';
 import { eq, and } from 'drizzle-orm';
-import { getBalance } from '$lib/server/balance';
-import { settleOneTimeAccept } from '$lib/server/payment-requests';
-import { formatAmount } from '$lib/server/currency';
-import { isExpired } from '$lib/server/qr-expiry';
+import { getBalance } from '#lib/server/balance.js';
+import { settleOneTimeAccept } from '#lib/server/payment-requests.js';
+import { formatAmount } from '#lib/server/currency.js';
+import { isExpired } from '#lib/server/qr-expiry.js';
 import {
 	setQrReturnCookies,
 	readAcceptIntent,
 	clearAcceptIntent,
 	type AcceptIntentMode
-} from '$lib/server/qr-return';
-import { setAcceptFlash } from '$lib/server/accept-flash';
-import { emit } from '$lib/server/sse-registry';
-import { sendPushToUser } from '$lib/server/push-sender';
+} from '#lib/server/qr-return.js';
+import { setAcceptFlash } from '#lib/server/accept-flash.js';
+import { emit } from '#lib/server/sse-registry.js';
+import { sendPushToUser } from '#lib/server/push-sender.js';
 import type { PageServerLoad, Actions } from './$types';
 
 export const load: PageServerLoad = async ({ params, locals, cookies }) => {

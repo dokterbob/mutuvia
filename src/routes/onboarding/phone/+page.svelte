@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import * as m from '$lib/paraglide/messages.js';
-	import { authClient } from '$lib/auth-client';
-	import { otpSendErrorMessage } from '$lib/otp-error';
-	import { Button } from '$lib/components/ui/button';
-	import { Label } from '$lib/components/ui/label';
-	import { PhoneInput } from '$lib/components/ui/phone-input';
+	import * as m from '#lib/paraglide/messages.js';
+	import { authClient } from '#lib/auth-client.js';
+	import { otpSendErrorMessage } from '#lib/otp-error.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { PhoneInput } from '#lib/components/ui/phone-input/index.js';
 	import type { E164Number } from 'svelte-tel-input/types';
 	import ArrowRightIcon from '@lucide/svelte/icons/arrow-right';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';

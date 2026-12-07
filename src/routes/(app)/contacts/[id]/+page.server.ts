@@ -2,9 +2,9 @@
 
 import type { PageServerLoad } from './$types';
 import { error } from '@sveltejs/kit';
-import { formatAmount } from '$lib/server/currency';
-import { db } from '$lib/server/db';
-import { appUsers, transactions } from '$lib/server/schema';
+import { formatAmount } from '#lib/server/currency.js';
+import { db } from '#lib/server/db.js';
+import { appUsers, transactions } from '#lib/server/schema.js';
 import { eq, or, and, desc } from 'drizzle-orm';
 
 export const load: PageServerLoad = async ({ locals, params }) => {

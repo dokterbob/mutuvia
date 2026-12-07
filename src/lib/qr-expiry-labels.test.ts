@@ -2,7 +2,7 @@
 
 import { describe, test, expect, vi } from 'vitest';
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
 	qr_expiry_1h: () => '1 hour',
 	qr_expiry_1d: () => '1 day',
 	qr_expiry_3d: () => '3 days',

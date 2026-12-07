@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { error, fail, redirect } from '@sveltejs/kit';
-import { db } from '$lib/server/db';
-import { paymentRequests } from '$lib/server/schema';
+import { db } from '#lib/server/db.js';
+import { paymentRequests } from '#lib/server/schema.js';
 import { eq } from 'drizzle-orm';
-import { formatAmount, currencyFractionDigits } from '$lib/server/currency';
-import { getBalance } from '$lib/server/balance';
-import { settleReusable } from '$lib/server/payment-requests';
-import { emit } from '$lib/server/sse-registry';
-import { sendPushToUser } from '$lib/server/push-sender';
-import { config } from '$lib/config';
-import { parseAmount, parseStoredAmount } from '$lib/server/amount';
-import { isExpired } from '$lib/server/qr-expiry';
-import { setQrReturnCookies, qrCookieOptions, QR_AMOUNT_COOKIE } from '$lib/server/qr-return';
+import { formatAmount, currencyFractionDigits } from '#lib/server/currency.js';
+import { getBalance } from '#lib/server/balance.js';
+import { settleReusable } from '#lib/server/payment-requests.js';
+import { emit } from '#lib/server/sse-registry.js';
+import { sendPushToUser } from '#lib/server/push-sender.js';
+import { config } from '#lib/config.js';
+import { parseAmount, parseStoredAmount } from '#lib/server/amount.js';
+import { isExpired } from '#lib/server/qr-expiry.js';
+import { setQrReturnCookies, qrCookieOptions, QR_AMOUNT_COOKIE } from '#lib/server/qr-return.js';
 import type { PageServerLoad, Actions } from './$types';
 
 export const load: PageServerLoad = async ({ params, locals, cookies }) => {

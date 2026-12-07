@@ -3,9 +3,9 @@
 import { env } from '$env/dynamic/private';
 import { env as publicEnv } from '$env/dynamic/public';
 import { dev } from '$app/environment';
-import { isValidHostPattern } from '$lib/server/push-endpoint';
+import { isValidHostPattern } from '#lib/server/push-endpoint.js';
 import { getCountries, type CountryCode } from 'libphonenumber-js';
-import { parseSentryTracesSampleRate } from '$lib/sentry-config';
+import { parseSentryTracesSampleRate } from '#lib/sentry-config.js';
 
 const VALID_HEADER_NAME = /^[a-z0-9-]+$/;
 
@@ -76,7 +76,7 @@ export const config = {
 	// Default expiry for a *reusable* QR, in seconds. Unset/empty means "never
 	// expire" (the historical behavior, still the default) — unlike
 	// `qrTtlSeconds` above, there is no numeric fallback here: `null` is a
-	// real, meaningful value (see `$lib/qr-expiry`'s "never" preset), not a
+	// real, meaningful value (see `#lib/qr-expiry`'s "never" preset), not a
 	// missing one.
 	get reusableQrTtlSeconds(): number | null {
 		const raw = env.REUSABLE_QR_TTL_SECONDS;
@@ -84,7 +84,7 @@ export const config = {
 		return parseQrTtlSeconds('REUSABLE_QR_TTL_SECONDS', raw);
 	},
 	// Optional upper bound on any QR's TTL, in seconds. When set, it removes
-	// every expiry preset above it (see `$lib/qr-expiry`'s `getExpiryOptions`)
+	// every expiry preset above it (see `#lib/qr-expiry`'s `getExpiryOptions`)
 	// and removes the "never" preset entirely, regardless of `reusable`.
 	// `null` (unset) means no bound — every preset, including "never", stays
 	// available. See `validateConfig()` for the boot-time consistency check

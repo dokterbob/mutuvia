@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 import type { BunSQLiteDatabase } from 'drizzle-orm/bun-sqlite';
 import type { Database } from 'bun:sqlite';
 import type * as SqliteSchema from './schema.sqlite';

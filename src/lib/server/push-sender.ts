@@ -4,12 +4,12 @@
 // Best-effort: never throws. Silently removes stale subscriptions (410/404).
 
 import webpush from 'web-push';
-import { db } from '$lib/server/db';
-import { pushSubscriptions } from '$lib/server/schema';
+import { db } from '#lib/server/db.js';
+import { pushSubscriptions } from '#lib/server/schema.js';
 import { eq, and } from 'drizzle-orm';
-import { config } from '$lib/config';
-import { validatePushEndpoint } from '$lib/server/push-endpoint';
-import type { NotificationEvent } from '$lib/notifications';
+import { config } from '#lib/config.js';
+import { validatePushEndpoint } from '#lib/server/push-endpoint.js';
+import type { NotificationEvent } from '#lib/notifications.js';
 
 // Bounds how long we wait on a single subscriber's push service before giving
 // up — without this, a slow/unresponsive endpoint could hold open sockets

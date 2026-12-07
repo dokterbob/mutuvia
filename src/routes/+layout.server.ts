@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { LayoutServerLoad } from './$types';
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 
 export const load: LayoutServerLoad = async ({ locals }) => {
 	// Only ship what the client actually reads. Better Auth's Session object

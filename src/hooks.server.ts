@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import * as Sentry from '@sentry/sveltekit';
-import { auth } from '$lib/server/auth';
-import { db, sqlite } from '$lib/server/db';
-import { appUsers } from '$lib/server/schema';
+import { auth } from '#lib/server/auth.js';
+import { db, sqlite } from '#lib/server/db.js';
+import { appUsers } from '#lib/server/schema.js';
 import { eq } from 'drizzle-orm';
 import { isRedirect, json, redirect, type Handle, type ServerInit } from '@sveltejs/kit';
-import { config, validateConfig } from '$lib/config';
+import { config, validateConfig } from '#lib/config.js';
 import { sequence } from '@sveltejs/kit/hooks';
-import { paraglideMiddleware } from '$lib/paraglide/server';
+import { paraglideMiddleware } from '#lib/paraglide/server.js';
 import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { building } from '$app/environment';
-import { getSessionUnlessSentryTunnel } from '$lib/server/sentry';
-import { isStreamingEndpoint } from '$lib/server/sse-middleware';
-import { extractAcceptUrl } from '$lib/share-url';
-import { applyTrustedIpHeader } from '$lib/server/trusted-ip';
-import { applySecurityHeaders } from '$lib/server/security-headers';
+import { getSessionUnlessSentryTunnel } from '#lib/server/sentry.js';
+import { isStreamingEndpoint } from '#lib/server/sse-middleware.js';
+import { extractAcceptUrl } from '#lib/share-url.js';
+import { applyTrustedIpHeader } from '#lib/server/trusted-ip.js';
+import { applySecurityHeaders } from '#lib/server/security-headers.js';
 
 /**
  * Run Drizzle migrations once at server startup, before any request is served.

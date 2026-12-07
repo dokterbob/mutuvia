@@ -6,8 +6,8 @@ import {
 	emit,
 	closeSession,
 	MAX_CONNECTIONS_PER_USER
-} from '$lib/server/sse-registry';
-import type { QrCompletedEvent, QrDeclinedEvent } from '$lib/notifications';
+} from '#lib/server/sse-registry.js';
+import type { QrCompletedEvent, QrDeclinedEvent } from '#lib/notifications.js';
 
 // ---------------------------------------------------------------------------
 // Helpers

@@ -4,9 +4,9 @@
 // label. Shared between the send and receive create forms so the Select's
 // option text stays in one place.
 
-import * as m from '$lib/paraglide/messages.js';
-import { formatDuration } from '$lib/format-time';
-import { DEFAULT_EXPIRY_KEY, type QrExpiryOption } from '$lib/qr-expiry';
+import * as m from '#lib/paraglide/messages.js';
+import { formatDuration } from '#lib/format-time.js';
+import { DEFAULT_EXPIRY_KEY, type QrExpiryOption } from '#lib/qr-expiry.js';
 
 // A Map (not a plain object) so an unexpected key like "toString" or
 // "constructor" can never resolve to an inherited Object.prototype member —

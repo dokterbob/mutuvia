@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 
 const mod =
 	config.dbProvider === 'pg' ? await import('./schema.pg') : await import('./schema.sqlite');

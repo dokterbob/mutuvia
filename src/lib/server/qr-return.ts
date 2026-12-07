@@ -24,7 +24,7 @@
 // keeping the session cookie: sign-in "works" but never returns to the QR.
 
 import type { Cookies } from '@sveltejs/kit';
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 
 export const QR_RETURN_TO_COOKIE = 'qr_return_to';
 export const QR_SKIP_INTROS_COOKIE = 'qr_skip_intros';

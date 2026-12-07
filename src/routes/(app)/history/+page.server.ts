@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { PageServerLoad } from './$types';
-import { formatAmount } from '$lib/server/currency';
-import { db } from '$lib/server/db';
-import { transactions, appUsers } from '$lib/server/schema';
+import { formatAmount } from '#lib/server/currency.js';
+import { db } from '#lib/server/db.js';
+import { transactions, appUsers } from '#lib/server/schema.js';
 import { eq, or, desc } from 'drizzle-orm';
-import { getPendingItems } from '$lib/server/payment-requests';
+import { getPendingItems } from '#lib/server/payment-requests.js';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	const userId = locals.appUser!.id;

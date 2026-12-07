@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { fail } from '@sveltejs/kit';
-import { db } from '$lib/server/db';
-import { appUsers } from '$lib/server/schema';
+import { db } from '#lib/server/db.js';
+import { appUsers } from '#lib/server/schema.js';
 import { eq } from 'drizzle-orm';
 import type { PageServerLoad, Actions } from './$types';
 

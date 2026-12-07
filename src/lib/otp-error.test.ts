@@ -10,7 +10,7 @@
 
 import { describe, test, expect, vi } from 'vitest';
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
 	error_too_many_requests: () => 'Too many attempts (localized)',
 	error_send_code: () => 'Failed to send code',
 	otp_invalid_code: () => 'Invalid code'

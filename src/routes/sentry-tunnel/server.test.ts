@@ -11,7 +11,7 @@ vi.mock('$env/dynamic/public', () => ({
 	env: { PUBLIC_SENTRY_DSN: DSN }
 }));
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: { sentryTunnelMaxBodyBytes: 5_000_000, sentryTunnelUpstreamTimeoutMs: 5_000 }
 }));
 

@@ -42,7 +42,7 @@ export interface SecurityHeaderInput {
 	 * all-http deployment that hasn't set either, `isHttps` alone would be
 	 * `true` for every request with no TLS anywhere. Gating on BOTH means a
 	 * plain-http `APP_URL` never gets HSTS regardless of the adapter's guess.
-	 * See `$lib/config`'s `validateConfig()` for the complementary startup
+	 * See `#lib/config`'s `validateConfig()` for the complementary startup
 	 * warning covering the opposite misconfiguration (https `APP_URL` with
 	 * neither `ORIGIN` nor `PROTOCOL_HEADER` set, where `isHttps` can't
 	 * actually be trusted either way).

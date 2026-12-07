@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import nodemailer from 'nodemailer';
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 
 type Transporter = { sendMail(msg: object): Promise<unknown> };
 

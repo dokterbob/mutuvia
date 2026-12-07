@@ -15,7 +15,7 @@ vi.mock('$app/state', () => ({
 vi.mock('$env/dynamic/public', () => ({
 	env: { PUBLIC_APP_NAME: 'Mutuvia' }
 }));
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
 	og_expired_title: () => 'Expired',
 	og_send_title: ({ amount }: { amount: string }) => `Send ${amount}`,
 	og_receive_title: ({ amount }: { amount: string }) => `Receive ${amount}`,

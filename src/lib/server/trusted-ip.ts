@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { RequestEvent } from '@sveltejs/kit';
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 
 /**
  * Makes `event.request` carry a trustworthy client IP under

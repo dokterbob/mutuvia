@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { RequestHandler } from './$types';
-import { register, unregister } from '$lib/server/sse-registry';
-import { db } from '$lib/server/db';
-import { session as sessionTable } from '$lib/server/schema';
+import { register, unregister } from '#lib/server/sse-registry.js';
+import { db } from '#lib/server/db.js';
+import { session as sessionTable } from '#lib/server/schema.js';
 import { eq } from 'drizzle-orm';
 
 const KEEPALIVE_INTERVAL_MS = 20_000;

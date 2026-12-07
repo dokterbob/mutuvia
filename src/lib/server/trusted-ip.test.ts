@@ -2,7 +2,7 @@
 
 import { describe, test, expect, vi } from 'vitest';
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: { trustedIpHeader: 'x-mutuvia-client-ip' }
 }));
 

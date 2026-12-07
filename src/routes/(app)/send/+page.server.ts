@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { redirect, fail } from '@sveltejs/kit';
-import { db } from '$lib/server/db';
-import { appUsers, paymentRequests } from '$lib/server/schema';
+import { db } from '#lib/server/db.js';
+import { appUsers, paymentRequests } from '#lib/server/schema.js';
 import { eq, and } from 'drizzle-orm';
-import { buildPaymentRequestUrl } from '$lib/server/qr';
-import { config } from '$lib/config';
-import { currencyFractionDigits } from '$lib/server/currency';
-import { parseAmount } from '$lib/server/amount';
-import { getPendingItemById } from '$lib/server/payment-requests';
-import { getExpiryOptions, resolveExpiryPreset } from '$lib/server/qr-expiry';
-import { shareText } from '$lib/server/share-text';
+import { buildPaymentRequestUrl } from '#lib/server/qr.js';
+import { config } from '#lib/config.js';
+import { currencyFractionDigits } from '#lib/server/currency.js';
+import { parseAmount } from '#lib/server/amount.js';
+import { getPendingItemById } from '#lib/server/payment-requests.js';
+import { getExpiryOptions, resolveExpiryPreset } from '#lib/server/qr-expiry.js';
+import { shareText } from '#lib/server/share-text.js';
 import type { PageServerLoad, Actions } from './$types';
 
 export const load: PageServerLoad = async ({ locals, url }) => {

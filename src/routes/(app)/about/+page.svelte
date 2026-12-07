@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import { goto } from '$app/navigation';
-	import { Card } from '$lib/components/ui/card';
-	import { Label } from '$lib/components/ui/label';
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import GitForkIcon from '@lucide/svelte/icons/git-fork';
 

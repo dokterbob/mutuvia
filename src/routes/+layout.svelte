@@ -4,7 +4,7 @@
 	import { onMount } from 'svelte';
 	import { navigating, page } from '$app/state';
 	import { dev } from '$app/environment';
-	import { Toaster } from '$lib/components/ui/sonner';
+	import { Toaster } from '#lib/components/ui/sonner/index.js';
 
 	let { data, children } = $props();
 

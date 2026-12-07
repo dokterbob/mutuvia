@@ -3,7 +3,7 @@
 /// <reference types="@unplugin-pwa/core/vanillajs" />
 
 import type { Session } from 'better-auth';
-import type { auth } from '$lib/server/auth';
+import type { auth } from '#lib/server/auth.js';
 
 declare global {
 	namespace App {

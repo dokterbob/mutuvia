@@ -5,7 +5,7 @@
 
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { render, cleanup } from '@testing-library/svelte';
-import type { NotificationHandlers } from '$lib/notifications';
+import type { NotificationHandlers } from '#lib/notifications.js';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -14,7 +14,7 @@ import type { NotificationHandlers } from '$lib/notifications';
 const cleanupSpy = vi.fn();
 const onSpy = vi.fn<(handlers: NotificationHandlers) => () => void>().mockReturnValue(cleanupSpy);
 
-vi.mock('$lib/sse-client', () => ({
+vi.mock('#lib/sse-client.js', () => ({
 	sseManager: { on: (...args: unknown[]) => onSpy(...(args as [NotificationHandlers])) }
 }));
 
@@ -32,9 +32,9 @@ vi.mock('$app/environment', () => ({ browser: false }));
 const { toastSuccess } = vi.hoisted(() => ({ toastSuccess: vi.fn() }));
 vi.mock('svelte-sonner', () => ({ toast: { success: toastSuccess } }));
 
-vi.mock('$lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
+vi.mock('#lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
 	home_greeting_morning: ({ name }: { name: string }) => `Good morning, ${name}`,
 	home_greeting_afternoon: ({ name }: { name: string }) => `Good afternoon, ${name}`,
 	home_greeting_evening: ({ name }: { name: string }) => `Good evening, ${name}`,
@@ -74,14 +74,14 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 	time_days_ago: ({ count }: { count: string }) => `${count}d ago`
 }));
 
-vi.mock('$lib/format-time', () => ({
+vi.mock('#lib/format-time.js', () => ({
 	formatTimeRemaining: (seconds: number) => `in ${Math.round(seconds / 86400)} days`,
 	remainingSeconds: (_expiresAt: Date | string) => 86400
 }));
 
 // Svelte 5 no-op components: inline functions so hoisted vi.mock() factories can use them.
-vi.mock('$lib/components/ui/card', () => ({ Card: () => {} }));
-vi.mock('$lib/components/ui/nav-menu', () => ({ NavMenu: () => {} }));
+vi.mock('#lib/components/ui/card/index.js', () => ({ Card: () => {} }));
+vi.mock('#lib/components/ui/nav-menu/index.js', () => ({ NavMenu: () => {} }));
 vi.mock('@lucide/svelte/icons/arrow-up', () => ({ default: () => {} }));
 vi.mock('@lucide/svelte/icons/arrow-down', () => ({ default: () => {} }));
 vi.mock('@lucide/svelte/icons/scan-line', () => ({ default: () => {} }));

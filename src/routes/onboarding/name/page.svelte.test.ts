@@ -9,7 +9,7 @@ vi.mock('$app/forms', () => ({
 	enhance: vi.fn().mockReturnValue({ destroy: vi.fn() })
 }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
 	intro3_eyebrow: () => 'Step 3',
 	intro3_title: () => 'What should we call you?',
 	intro3_body: () => 'Pick a display name',

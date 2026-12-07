@@ -15,11 +15,11 @@ const { selectLimitFn, dbSelectMock } = vi.hoisted(() => {
 	return { selectLimitFn, dbSelectMock };
 });
 
-vi.mock('$lib/server/db', () => ({
+vi.mock('#lib/server/db.js', () => ({
 	db: { select: dbSelectMock }
 }));
 
-vi.mock('$lib/server/schema', () => ({
+vi.mock('#lib/server/schema.js', () => ({
 	session: { id: 'session.id', expiresAt: 'session.expiresAt' }
 }));
 
@@ -28,8 +28,8 @@ vi.mock('drizzle-orm', () => ({
 }));
 
 import { GET } from './+server';
-import { emit, closeSession } from '$lib/server/sse-registry';
-import type { QrCompletedEvent, QrDeclinedEvent } from '$lib/notifications';
+import { emit, closeSession } from '#lib/server/sse-registry.js';
+import type { QrCompletedEvent, QrDeclinedEvent } from '#lib/notifications.js';
 
 // ---------------------------------------------------------------------------
 // Helpers

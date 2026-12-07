@@ -5,7 +5,7 @@ const { cfg } = vi.hoisted(() => ({
 	cfg: { androidPackageName: 'org.mutuvia.app', androidSha256Fingerprints: [] as string[] }
 }));
 
-vi.mock('$lib/config', () => ({ config: cfg }));
+vi.mock('#lib/config.js', () => ({ config: cfg }));
 
 import { GET } from './+server';
 

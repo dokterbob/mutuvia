@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import { goto } from '$app/navigation';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
-	import ContactAvatar from '$lib/components/contact-avatar.svelte';
+	import ContactAvatar from '#lib/components/contact-avatar.svelte';
 
 	let { data } = $props();
 

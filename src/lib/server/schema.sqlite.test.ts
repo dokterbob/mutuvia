@@ -19,7 +19,7 @@ const { TEST_DB_FILE } = vi.hoisted(() => ({
 	TEST_DB_FILE: `.vitest-schema-sqlite-${process.pid}.db`
 }));
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: { dbFileName: TEST_DB_FILE, dbProvider: 'sqlite' }
 }));
 
