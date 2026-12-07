@@ -8,9 +8,10 @@ const dsn = process.env.PUBLIC_SENTRY_DSN;
 
 // Reads `process.env` directly rather than `$lib/config`/`$env/dynamic/*`,
 // matching the existing PUBLIC_SENTRY_DSN line above: this file runs via
-// SvelteKit's `experimental.instrumentation.server` hook, earlier than
+// SvelteKit's server instrumentation hook (src/instrumentation.server.ts is
+// picked up automatically in Kit 3), earlier than
 // SvelteKit's own env modules are guaranteed to be ready — see
-// svelte.config.js's comment on that option.
+// the comment in vite.config.ts's `csp` option for related env-timing notes.
 if (dsn) {
 	Sentry.init({
 		dsn,

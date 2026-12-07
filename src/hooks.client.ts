@@ -63,7 +63,7 @@ if (dsn) {
 		// would still ship that payment id / contact detail to Sentry.
 		// src/hooks.client.test.ts guards against re-adding it. If Replay is
 		// ever wanted again, its compression worker also needs `blob:` in
-		// the CSP's worker-src (svelte.config.js).
+		// the CSP's worker-src (vite.config.ts).
 		// Shared parser/default with src/instrumentation.server.ts and
 		// $lib/config's sentryTracesSampleRate (used there only for the
 		// boot-time validateConfig() check) — see src/lib/sentry-config.ts.

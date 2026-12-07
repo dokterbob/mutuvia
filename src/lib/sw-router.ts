@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // Routing logic for push notification delivery.
-// Extracted from service-worker.ts so it can be unit-tested with mocked SW globals.
+// Extracted from pwa/service-worker.ts so it can be unit-tested with mocked SW globals.
 
 import type { NotificationEvent } from './notifications';
 

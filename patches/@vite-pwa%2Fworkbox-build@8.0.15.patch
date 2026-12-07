@@ -1,0 +1,35 @@
+diff --git a/dist/detector-DhMhccq1.mjs b/dist/detector-DhMhccq1.mjs
+index bcd23ebd993b6a5e72def403896cb865710a6800..7c87259224778a70ac09645a129bc3d774ee2c90 100644
+--- a/dist/detector-DhMhccq1.mjs
++++ b/dist/detector-DhMhccq1.mjs
+@@ -7,7 +7,29 @@
+ */
+ import { n as __exportAll } from "./rolldown-runtime-C1vCxjx1.mjs";
+ import { t as BundlerNames } from "./utils-CoKZCXdC.mjs";
+-import { findPackageJSON } from "node:module";
++import { createRequire as __createRequire } from "node:module";
++import { dirname as __dirname_, join as __join, parse as __parse } from "node:path";
++import { existsSync as __existsSync } from "node:fs";
++// mutuvia: Bun lacks node:module findPackageJSON (https://github.com/oven-sh/bun/issues/23898); remove this patch once Bun ships it.
++function findPackageJSON(specifier, basePath) {
++	const req = __createRequire(basePath);
++	try {
++		return req.resolve(`${specifier}/package.json`);
++	} catch {}
++	let entry;
++	try {
++		entry = req.resolve(specifier);
++	} catch (error) {
++		throw Object.assign(new Error(`Cannot find package '${specifier}'`), { code: "ERR_MODULE_NOT_FOUND", cause: error });
++	}
++	let dir = __dirname_(entry);
++	const root = __parse(dir).root;
++	while (dir !== root) {
++		const candidate = __join(dir, "package.json");
++		if (__existsSync(candidate)) return candidate;
++		dir = __dirname_(dir);
++	}
++}
+ import { readFileSync } from "node:fs";
+ import { getMajor, isGreaterThanOrEqual } from "verkit";
+ // src/build/builder/detector.ts

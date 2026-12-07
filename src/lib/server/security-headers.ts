@@ -36,8 +36,8 @@ export interface SecurityHeaderInput {
 	/**
 	 * `config.appUrl.startsWith('https://')` — the operator's OWN declared
 	 * origin, independent of what this specific request's `isHttps` says.
-	 * Required in addition to `isHttps`: `svelte-adapter-bun`'s `get_origin()`
-	 * (dist/files/handler.js) defaults the request's protocol to 'https'
+	 * Required in addition to `isHttps`: `@sveltejs/adapter-bun`'s origin
+	 * resolution (src/handler.js) defaults the request's protocol to 'https'
 	 * whenever neither `ORIGIN` nor `PROTOCOL_HEADER` is configured — so on an
 	 * all-http deployment that hasn't set either, `isHttps` alone would be
 	 * `true` for every request with no TLS anywhere. Gating on BOTH means a
@@ -71,7 +71,7 @@ export function buildSecurityHeaders(input: SecurityHeaderInput): Record<string,
 		// it; geolocation/microphone are never used anywhere in the app.
 		'permissions-policy': 'camera=(self), geolocation=(), microphone=()',
 		// Legacy/defense-in-depth backups for frame-ancestors (CSP already sends
-		// frame-ancestors 'none' as a header — see svelte.config.js); harmless
+		// frame-ancestors 'none' as a header — see vite.config.ts); harmless
 		// to double up, and covers browsers that don't support CSP3's directive.
 		'x-frame-options': 'DENY',
 		'cross-origin-opener-policy': 'same-origin'
