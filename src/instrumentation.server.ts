@@ -35,7 +35,9 @@ if (dsn) {
 		// any other code path (a future SDK change, a manually attached
 		// extra) ever populates them.
 		integrations: [
-			Sentry.requestDataIntegration({ include: { cookies: false, data: false, ip: false } })
+			Sentry.requestDataIntegration({
+				include: { cookies: false, data: false, ip: false, headers: false }
+			})
 		],
 		// Header/cookie span attributes follow `dataCollection`, not
 		// requestDataIntegration's `include`; a partial object would widen the

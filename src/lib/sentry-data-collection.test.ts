@@ -9,6 +9,9 @@ const headers = {
 	'x-forwarded-for': '203.0.113.7',
 	'x-real-ip': '203.0.113.7',
 	forwarded: 'for=203.0.113.7',
+	'cf-connecting-ipv6': '2001:db8::7',
+	'x-api-key': 'secret-api-key',
+	'x-forwarded-user-agent': 'forwarded-ua',
 	'user-agent': 'Mozilla/5.0'
 };
 
@@ -59,10 +62,27 @@ describe('server Sentry dataCollection policy, resolved by the SDK', () => {
 		for (const secret of ['qr_amount', 'qr_accept_intent', '3f1c0b52', '203.0.113.7']) {
 			expect(serialized).not.toContain(secret);
 		}
-		// Even before the scrubber: no cookie attributes, other headers filtered.
-		expect(Object.keys(attrs).some((k) => k.includes('cookie'))).toBe(false);
-		expect(attrs['http.request.header.x_forwarded_for']).toBe('[Filtered]');
-		expect(attrs['http.request.header.user_agent']).toBe('Mozilla/5.0');
+		// Even before the scrubber: header collection is off entirely (no
+		// substring-matched allowlist that would admit X-Forwarded-User-Agent).
+		expect(attrs).toEqual({});
+	});
+
+	test('error events (requestDataIntegration path) carry no request headers', () => {
+		const event = scrubSentryEvent({
+			request: { url: 'https://example.test/home', headers: { ...headers } }
+		});
+		const serialized = JSON.stringify(event);
+		for (const secret of [
+			'secret-api-key',
+			'2001:db8::7',
+			'203.0.113.7',
+			'qr_amount',
+			'forwarded-ua'
+		]) {
+			expect(serialized).not.toContain(secret);
+		}
+		// Only exact-name allowlisted headers survive (not X-Forwarded-User-Agent).
+		expect(event.request?.headers).toEqual({ 'user-agent': 'Mozilla/5.0' });
 	});
 });
 
@@ -83,12 +103,17 @@ describe('regression: a bare { cookies: false } widens collection', () => {
 						'http.request.header.x_forwarded_for': '203.0.113.7',
 						'http.request.header.x_real_ip': '203.0.113.7',
 						'http.request.header.forwarded': 'for=203.0.113.7',
-						'http.request.header.user_agent': 'UA'
+						'http.request.header.user_agent': 'UA',
+						'http.request.header.x_forwarded_user_agent': 'forwarded-ua',
+						'http.request.header.x_api_key': 'secret-api-key'
 					}
 				}
 			]
 		});
 		expect(JSON.stringify(event)).not.toContain('203.0.113.7');
+		// Exact-name allowlist: user_agent survives, look-alikes don't.
 		expect(JSON.stringify(event)).toContain('UA');
+		expect(JSON.stringify(event)).not.toContain('forwarded-ua');
+		expect(JSON.stringify(event)).not.toContain('secret-api-key');
 	});
 });

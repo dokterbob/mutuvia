@@ -356,12 +356,17 @@ function isExemptField(path: readonly PathSegment[], key: string): boolean {
  * hyphenated or underscored). Cookie VALUES (e.g. `qr_amount`,
  * `qr_accept_intent`, which carry a payment-request id) are dropped outright
  * wherever such a key appears — string redaction cannot recognise them.
- * Also drops `x_forwarded_for` / `x_real_ip` / `forwarded` header attributes
- * (client addresses). Primary fix is the `dataCollection` policy in
- * src/lib/sentry-data-collection.ts; this is defence in depth.
+ * In fact every `http.{request,response}.header.*` attribute is dropped
+ * except the exact names `user_agent`, `referer` (value scrubbed) and
+ * `content_type`: server-side header collection is off by policy
+ * (src/lib/sentry-data-collection.ts), so anything else is unexpected and may
+ * carry client IPs or credentials. Exact names, because Sentry's own
+ * allow/deny lists match by substring. Defence in depth.
  */
-const COOKIE_HEADER_KEY_PATTERN =
-	/(^|\.)header\.((set[-_])?cookie(\.|$)|x[-_]forwarded[-_]for$|x[-_]real[-_]ip$|forwarded$)/i;
+const COOKIE_HEADER_KEY_PATTERN = /(^|\.)header\.(?!(?:user[-_]agent|referer|content[-_]type)$)/i;
+
+/** Request headers kept on events (exact names, lowercased). Everything else is dropped. */
+const ALLOWED_REQUEST_HEADERS = new Set(['user-agent', 'referer', 'content-type']);
 
 /** True for `{}`-literal-shaped objects and `Object.create(null)` — i.e. safe to walk into and reconstruct as a plain record. */
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -493,10 +498,15 @@ export function scrubSentryEvent<T extends ScrubbableSentryEvent>(event: T): T {
 	if (scrubbed.request) {
 		delete scrubbed.request.cookies;
 		delete scrubbed.request.data;
+		// Exact-name allowlist, not a denylist: server-side header collection
+		// is off (sentry-data-collection.ts / requestDataIntegration
+		// `headers: false`), but the browser SDK still attaches a few, and any
+		// other header (custom auth, CF-Connecting-IP, X-Api-Key, …) could
+		// carry a credential or client address. Referer is kept but its value
+		// was already scrubbed by the walk above.
 		if (scrubbed.request.headers) {
 			for (const key of Object.keys(scrubbed.request.headers)) {
-				const lower = key.toLowerCase();
-				if (lower === 'cookie' || lower === 'authorization') {
+				if (!ALLOWED_REQUEST_HEADERS.has(key.toLowerCase())) {
 					delete scrubbed.request.headers[key];
 				}
 			}

@@ -14,8 +14,12 @@
 // The span-attribute path (bunServerIntegration, @sentry/sveltekit's sentryHandle)
 // turns request headers into `http.request.header.*` attributes, including one
 // `http.request.header.cookie.<name>` per cookie (qr_amount / qr_accept_intent
-// carry a payment-request id). `cookies: false` drops those; the header
-// allowlists keep everything but a few harmless headers out.
+// carry a payment-request id). `cookies: false` drops those, and
+// `httpHeaders: false` turns header attributes off entirely: the SDK matches
+// `allow`/`deny` entries by substring (an `allow: ['user-agent']` also admits
+// `X-Forwarded-User-Agent`), so an allowlist is not a safe boundary. It also
+// makes requestDataIntegration default to `include.headers: false`, which
+// keeps raw request headers (custom auth/IP headers) out of error events.
 
 import type * as Sentry from '@sentry/bun';
 
@@ -24,12 +28,7 @@ type DataCollection = NonNullable<NonNullable<Parameters<typeof Sentry.init>[0]>
 export const SENTRY_DATA_COLLECTION = {
 	userInfo: false,
 	cookies: false,
-	httpHeaders: {
-		request: {
-			allow: ['user-agent', 'content-type', 'content-length', 'accept', 'accept-language']
-		},
-		response: { allow: ['content-type', 'content-length'] }
-	},
+	httpHeaders: false,
 	httpBodies: [],
 	// Query values can carry phone/email (`?dest=`); the scrubber also covers URLs.
 	urlQueryParams: false,
