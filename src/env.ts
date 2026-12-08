@@ -26,6 +26,8 @@ export const variables = defineEnvVars({
 	PUBLIC_COMMUNITY_DOC_URL: publicVar,
 	PUBLIC_SENTRY_DSN: publicVar,
 	PUBLIC_SENTRY_TRACES_SAMPLE_RATE: publicVar,
+	PUBLIC_UNIT_DISPLAY_NAME: publicVar,
+	PUBLIC_UNIT_SYMBOL: publicVar,
 	PUBLIC_VAPID_KEY: publicVar,
 
 	// ── Private ──

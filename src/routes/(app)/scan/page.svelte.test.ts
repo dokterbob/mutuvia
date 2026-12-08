@@ -2,11 +2,13 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest';
 import { render, fireEvent, screen, waitFor } from '@testing-library/svelte';
 import ScanPage from './+page.svelte';
+import { navigating } from './__mocks__/state.svelte';
 import { isRouteMissingError, parsePaymentUrl } from './url-validator';
 
 const { gotoMock } = vi.hoisted(() => ({ gotoMock: vi.fn() }));
 
 vi.mock('$app/navigation', () => ({ goto: gotoMock }));
+vi.mock('$app/state', async () => await import('./__mocks__/state.svelte'));
 vi.mock('#lib/paraglide/messages.js', () => ({
 	scan_title: () => 'Scan',
 	scan_invalid_qr: () => 'Invalid QR code'
@@ -24,6 +26,7 @@ async function scan(payload: string) {
 describe('scan page', () => {
 	beforeEach(() => {
 		gotoMock.mockReset();
+		navigating.to = null;
 	});
 
 	describe('Given a recognised payment URL', () => {
@@ -74,6 +77,37 @@ describe('scan page', () => {
 
 			expect(gotoMock).toHaveBeenCalledTimes(2);
 			expect(gotoMock).toHaveBeenLastCalledWith('/send/def456');
+		});
+	});
+
+	describe('Given goto() resolves while a later navigation (e.g. Back) is still pending', () => {
+		test('→ the scanner restarts only once that navigation settles', async () => {
+			gotoMock.mockImplementation(async () => {
+				navigating.to = { url: new URL('http://localhost/home') };
+			});
+			render(ScanPage);
+
+			await scan('https://app.example.com/accept/abc123');
+			await new Promise((r) => setTimeout(r, 0));
+			expect(screen.getByTestId('scanner-state').textContent).toBe('stopped');
+
+			navigating.to = null;
+			await waitFor(() => expect(screen.getByTestId('scanner-state').textContent).toBe('scanning'));
+		});
+
+		test('→ never restarts if the page is unmounted before it settles', async () => {
+			gotoMock.mockImplementation(async () => {
+				navigating.to = { url: new URL('http://localhost/home') };
+			});
+			const { unmount } = render(ScanPage);
+
+			await scan('https://app.example.com/accept/abc123');
+			await new Promise((r) => setTimeout(r, 0));
+			unmount();
+			navigating.to = null;
+			await new Promise((r) => setTimeout(r, 0));
+
+			expect(screen.queryByTestId('scanner-state')).toBeNull();
 		});
 	});
 

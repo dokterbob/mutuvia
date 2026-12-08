@@ -2,6 +2,7 @@
 	import * as m from '#lib/paraglide/messages.js';
 	import { onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { navigating } from '$app/state';
 	import QrScanner from '#lib/components/qr-scanner.svelte';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import { isRouteMissingError, parsePaymentUrl } from './url-validator';
@@ -15,6 +16,17 @@
 	let mounted = true;
 	onDestroy(() => {
 		mounted = false;
+	});
+	// A superseded goto() resolves while the newer navigation (e.g. Back to
+	// /home) may still be loading; restarting the camera then would re-scan the
+	// QR in view and override it. So a restart waits until no navigation is in
+	// flight, and is dropped once the page is gone.
+	let restartPending = $state(false);
+	$effect(() => {
+		if (restartPending && !navigating.to && mounted) {
+			restartPending = false;
+			scannerKey++;
+		}
 	});
 
 	function showInvalid() {
@@ -41,7 +53,7 @@
 					if (isRouteMissingError(err)) showInvalid();
 				})
 				.finally(() => {
-					if (mounted) scannerKey++;
+					if (mounted) restartPending = true;
 				});
 			return true;
 		}

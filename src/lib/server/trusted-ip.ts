@@ -68,17 +68,37 @@ export function withTrustedIpHeader<E extends RequestEvent>(event: E): E {
 	// Mirror Better Auth's `isValidIP` (@better-auth/core utils/ip; not a declared
 	// dependency here): zod 4 accepts IPv4 literals and validates IPv6 with
 	// `new URL('http://[' + v + ']')`. node:net's isIP is more lenient: it
-	// accepts IPv6 zone ids (`fe80::1%en0`) and some embedded-IPv4 shapes
-	// (`1:2:3:4::1.2.3.4`) that the URL parser rejects — Better Auth would then
-	// skip its limiter. URL.canParse rejects zone ids too.
-	const family = address ? isIP(address) : 0;
-	const valid =
-		!!address && (family === 4 || (family === 6 && URL.canParse(`http://[${address}]`)));
+	// accepts IPv6 zone ids (`fe80::1%en0`), which we reject, and embedded-IPv4
+	// shapes (`1:2:3:4::1.2.3.4`) that the URL parser rejects — those are
+	// rewritten to hex groups by normalizeClientIp().
+	const normalized = address ? normalizeClientIp(address) : null;
+	const valid = normalized !== null;
 	if (!valid && isBetterAuthPath(event.url.pathname)) {
 		throw new Error('Client address could not be determined for a Better Auth request');
 	}
-	if (valid) headers.set(headerName, address!);
+	// Forward the normalised form: it is the one Better Auth's validator accepts.
+	if (valid) headers.set(headerName, normalized);
 	return { ...event, request: new Request(event.request, { headers }) };
+}
+
+/**
+ * Returns `address` as a form Better Auth accepts, or null if it isn't a
+ * single IP literal. A valid IPv6 address ending in a dotted IPv4 tail
+ * (`2001:db8:64:ff9b::192.0.2.33`, isIP 6) is rejected by the URL parser
+ * Better Auth uses, so the tail is rewritten as two hex groups
+ * (`::c000:221`). Zone ids (`%`) stay invalid.
+ */
+function normalizeClientIp(address: string): string | null {
+	const family = isIP(address);
+	if (family === 4) return address;
+	if (family !== 6 || address.includes('%')) return null;
+	let normalized = address;
+	const tail = /^(.*:)(\d+\.\d+\.\d+\.\d+)$/.exec(address);
+	if (tail) {
+		const [a, b, c, d] = tail[2].split('.').map(Number);
+		normalized = `${tail[1]}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+	}
+	return isIP(normalized) === 6 && URL.canParse(`http://[${normalized}]`) ? normalized : null;
 }
 
 const BETTER_AUTH_BASE_PATH = '/api/auth';

@@ -65,6 +65,7 @@ These items improve what's already built before adding new features.
   - [ ] Type-check `e2e/` and `scripts/` — the root tsconfig doesn't cover them and they have pre-existing type errors.
   - [ ] Remove the three PWA patches (`@vite-pwa/sveltekit`, `@vite-pwa/workbox-build`, `@unplugin-pwa/core`) once Bun ships `node:module`'s `findPackageJSON` ([oven-sh/bun#23898](https://github.com/oven-sh/bun/issues/23898)).
   - [ ] Verify the Web Share Target on a real Android device / TWA — Kit's CSRF check runs before hooks, so share POSTs need a same-origin `Origin`. If an OS-initiated share doesn't send one, every share gets Kit's 403; switching `share_target.method` to `GET` would avoid the CSRF path.
+  - [ ] Docker `CMD` runs `bun scripts/migrate.ts` under `sh -c` before the server (pre-existing on `main`), so a SIGTERM during a slow migration isn't handled: `sh` doesn't forward it and the app's shutdown handler isn't installed yet. Drop the separate step in favour of the `init` hook's migration (which the signal handler already covers), or use `exec` / a signal-forwarding init.
   - [ ] Fix the `bun-git-hooks` pre-commit failure on commits that delete files (staged-lint passes deleted paths to prettier).
 
 ---

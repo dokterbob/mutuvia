@@ -356,10 +356,12 @@ function isExemptField(path: readonly PathSegment[], key: string): boolean {
  * hyphenated or underscored). Cookie VALUES (e.g. `qr_amount`,
  * `qr_accept_intent`, which carry a payment-request id) are dropped outright
  * wherever such a key appears — string redaction cannot recognise them.
- * Primary fix is `dataCollection: { cookies: false }` in
- * src/instrumentation.server.ts; this is defence in depth.
+ * Also drops `x_forwarded_for` / `x_real_ip` / `forwarded` header attributes
+ * (client addresses). Primary fix is the `dataCollection` policy in
+ * src/lib/sentry-data-collection.ts; this is defence in depth.
  */
-const COOKIE_HEADER_KEY_PATTERN = /(^|\.)header\.(set[-_])?cookie(\.|$)/i;
+const COOKIE_HEADER_KEY_PATTERN =
+	/(^|\.)header\.((set[-_])?cookie(\.|$)|x[-_]forwarded[-_]for$|x[-_]real[-_]ip$|forwarded$)/i;
 
 /** True for `{}`-literal-shaped objects and `Object.create(null)` — i.e. safe to walk into and reconstruct as a plain record. */
 function isPlainObject(value: unknown): value is Record<string, unknown> {
