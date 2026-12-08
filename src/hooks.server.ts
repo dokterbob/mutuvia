@@ -13,7 +13,7 @@ import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { building } from '$app/env';
 import { getSessionUnlessSentryTunnel } from '#lib/server/sentry.js';
 import { isStreamingEndpoint } from '#lib/server/sse-middleware.js';
-import { ensureShutdownHandlers } from '#lib/server/sse-registry.js';
+import { ensureShutdownHandlers, recordStartupListeners } from '#lib/server/sse-registry.js';
 import { extractAcceptUrl } from '#lib/share-url.js';
 import { withTrustedIpHeader } from '#lib/server/trusted-ip.js';
 import { applySecurityHeaders } from '#lib/server/security-headers.js';
@@ -43,6 +43,10 @@ export const init: ServerInit = async () => {
 		migrate(db, { migrationsFolder: './drizzle/sqlite' });
 		sqlite!.exec('PRAGMA foreign_keys = ON;');
 	}
+
+	// Last thing in init: adapter-bun installs its signal handlers after this
+	// resolves — see ensureShutdownHandlers.
+	recordStartupListeners();
 };
 
 // Web Share Target: the OS share sheet POSTs multipart/form-data to /share

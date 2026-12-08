@@ -58,19 +58,26 @@ describe('scan page', () => {
 
 			await waitFor(() => expect(screen.getByTestId('scanner-state').textContent).toBe('scanning'));
 		});
+	});
 
-		test('→ a successful navigation leaves the scanner stopped', async () => {
+	describe('Given a cancelled or superseded navigation, where goto() resolves but the page stays mounted', () => {
+		test('→ the scanner is restarted, shows no invalid-QR message, and accepts a second scan', async () => {
 			gotoMock.mockResolvedValue(undefined);
 			render(ScanPage);
 
 			await scan('https://app.example.com/accept/abc123');
-			await new Promise((r) => setTimeout(r, 0));
 
-			expect(screen.getByTestId('scanner-state').textContent).toBe('stopped');
+			await waitFor(() => expect(screen.getByTestId('scanner-state').textContent).toBe('scanning'));
+			expect(screen.queryByText('Invalid QR code')).toBeNull();
+
+			await scan('https://app.example.com/send/def456');
+
+			expect(gotoMock).toHaveBeenCalledTimes(2);
+			expect(gotoMock).toHaveBeenLastCalledWith('/send/def456');
 		});
 	});
 
-	describe('Given a navigation that goto() rejects because it was cancelled or aborted', () => {
+	describe('Given a navigation that goto() rejects with a non-route error (e.g. aborted)', () => {
 		test.each(['navigation cancelled', 'navigation aborted'])(
 			'→ (%s) does not show the invalid-QR message',
 			async (message) => {
@@ -83,6 +90,21 @@ describe('scan page', () => {
 				expect(screen.queryByText('Invalid QR code')).toBeNull();
 			}
 		);
+	});
+
+	describe('Given a navigation that succeeds and unmounts the page', () => {
+		test('→ the scanner is not restarted', async () => {
+			let finish!: () => void;
+			gotoMock.mockReturnValue(new Promise<void>((r) => (finish = r)));
+			const { unmount } = render(ScanPage);
+
+			await scan('https://app.example.com/accept/abc123');
+			unmount();
+			finish();
+			await new Promise((r) => setTimeout(r, 0));
+
+			expect(gotoMock).toHaveBeenCalledTimes(1);
+		});
 	});
 
 	describe('Given text that is not a payment URL', () => {

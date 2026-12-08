@@ -1,5 +1,6 @@
 <script lang="ts">
 	import * as m from '#lib/paraglide/messages.js';
+	import { onDestroy } from 'svelte';
 	import { goto } from '$app/navigation';
 	import QrScanner from '#lib/components/qr-scanner.svelte';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
@@ -10,6 +11,11 @@
 	// Bumped to remount <QrScanner> (which stops its detection loop once
 	// onScan returns true) when the navigation it accepted then fails.
 	let scannerKey = $state(0);
+	// Cleared when this page is torn down, i.e. when a navigation really left it.
+	let mounted = true;
+	onDestroy(() => {
+		mounted = false;
+	});
 
 	function showInvalid() {
 		invalidMessage = m.scan_invalid_qr();
@@ -23,16 +29,20 @@
 		const path = parsePaymentUrl(data);
 		if (path) {
 			// SvelteKit 3's goto() rejects when the path doesn't resolve to a route
-			// within the app — treat that like any other invalid scan. It also
-			// rejects when a navigation is cancelled or superseded; those are not
-			// invalid scans, so they are ignored. (parsePaymentUrl only returns
-			// /accept/* and /send/*, which always have a route, so a route miss is
-			// purely defensive today.)
-			goto(path).catch((err) => {
-				if (isRouteMissingError(err)) showInvalid();
-				// We stayed on this page, so the scanner must read codes again.
-				scannerKey++;
-			});
+			// within the app — treat that like any other invalid scan. (parsePaymentUrl
+			// only returns /accept/* and /send/*, which always have a route, so a
+			// route miss is purely defensive today.) A cancelled or superseded
+			// navigation is not an invalid scan, and may reject OR resolve (Kit 3.5:
+			// only `navigation.complete` rejects; goto() itself resolves). So however
+			// goto() settles, if this page is still mounted we never left it, and the
+			// scanner — stopped by returning true below — must read codes again.
+			goto(path)
+				.catch((err) => {
+					if (isRouteMissingError(err)) showInvalid();
+				})
+				.finally(() => {
+					if (mounted) scannerKey++;
+				});
 			return true;
 		}
 

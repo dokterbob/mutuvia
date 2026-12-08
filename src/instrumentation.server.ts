@@ -36,6 +36,17 @@ if (dsn) {
 		integrations: [
 			Sentry.requestDataIntegration({ include: { cookies: false, data: false, ip: false } })
 		],
+		// bunServerIntegration and @sentry/sveltekit's sentryHandle turn request
+		// headers into span attributes via httpHeadersToSpanAttributes(), which
+		// follows the client's `dataCollection` options, NOT
+		// requestDataIntegration's `include`. Without this, every sampled
+		// request span carries individual `http.request.header.cookie.<name>`
+		// attributes — including `qr_amount` / `qr_accept_intent` (payment-request
+		// ids); only names matching Sentry's sensitive-name list are filtered.
+		// `cookies: false` drops cookie attributes entirely (request and
+		// response) without enabling any other PII. Verified against
+		// @sentry/core 10.78 (utils/request.js, data-collection/).
+		dataCollection: { cookies: false },
 		// Shared parser/default with src/hooks.client.ts and #lib/config's
 		// sentryTracesSampleRate (used there only for the boot-time
 		// validateConfig() check) — see src/lib/sentry-config.ts.

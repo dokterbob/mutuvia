@@ -350,6 +350,17 @@ function isExemptField(path: readonly PathSegment[], key: string): boolean {
 	return false;
 }
 
+/**
+ * Span-attribute keys the SDK builds from cookie headers
+ * (`http.request.header.cookie.<name>`, `http.response.header.set_cookie.<name>`,
+ * hyphenated or underscored). Cookie VALUES (e.g. `qr_amount`,
+ * `qr_accept_intent`, which carry a payment-request id) are dropped outright
+ * wherever such a key appears — string redaction cannot recognise them.
+ * Primary fix is `dataCollection: { cookies: false }` in
+ * src/instrumentation.server.ts; this is defence in depth.
+ */
+const COOKIE_HEADER_KEY_PATTERN = /(^|\.)header\.(set[-_])?cookie(\.|$)/i;
+
 /** True for `{}`-literal-shaped objects and `Object.create(null)` — i.e. safe to walk into and reconstruct as a plain record. */
 function isPlainObject(value: unknown): value is Record<string, unknown> {
 	if (value === null || typeof value !== 'object') return false;
@@ -432,6 +443,7 @@ function scrubValueDeep(value: unknown, depth: number, path: readonly PathSegmen
 	if (isPlainObject(value)) {
 		const result: Record<string, unknown> = {};
 		for (const [key, item] of Object.entries(value).slice(0, MAX_SCRUB_ITEMS)) {
+			if (COOKIE_HEADER_KEY_PATTERN.test(key)) continue;
 			const exempt = isExemptField(path, key);
 			const scrubbedValue = exempt ? item : scrubValueDeep(item, depth + 1, [...path, key]);
 			const finalKey = exempt ? key : scrubKey(key, result);

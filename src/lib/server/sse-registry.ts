@@ -84,35 +84,70 @@ export function resetDrainingForTests(): void {
 //   a SIGTERM is missed — e.g. Kit awaits the lazy `route.endpoint()` import
 //   BEFORE calling `handle`, so a stream could register after a missed signal
 //   and hold the drain open.
-// - But adapter-bun installs its own handlers only after `init` finishes. If
-//   ours is the ONLY listener (we're still in init/migrations), our listener
-//   would swallow the signal and the server would go on to start listening.
-//   So in that case we restore the default behaviour: remove our listener and
-//   re-raise the signal, which terminates the process as it would without us
-//   (exit 128+n; verified under Bun). Once adapter-bun's handlers exist
-//   (listenerCount > 1) we do nothing more: the adapter drains and exits, and
-//   a second signal still reaches its force exit.
+// - But adapter-bun installs its own handlers only after `init` finishes
+//   (handler.js awaits `server.init()`; index.js registers its listeners
+//   afterwards). Until then nobody else will stop the process, and our
+//   listener replaces the default termination — so the server would shrug off
+//   a SIGTERM during migrations and go on to start listening.
 //
-// It deliberately doesn't call process.exit() or stop the server. The
-// globalThis flag keeps a re-run of `init` from stacking duplicate listeners.
-// Skipped in dev: there is no adapter drain there, and any SIGINT listener
-// would stop the first Ctrl+C from exiting `vite dev`.
+// Hence readiness is tracked explicitly. At the end of `init`,
+// `recordStartupListeners()` snapshots the SIGTERM/SIGINT listeners present
+// then (ours, plus any other library's, e.g. Sentry's flush listener). The
+// adapter counts as "ready" for a signal once a listener exists that is
+// neither ours nor in that snapshot:
+// - ready: close the streams and leave the rest to the adapter, which drains
+//   and exits (a second signal force-exits through it);
+// - not ready (startup, migrations, or the gap before the adapter installs
+//   its handlers): close the streams and exit 128 + signo ourselves, which
+//   mirrors default signal termination whatever other listeners exist.
+//   (Re-raising with process.kill would not terminate while any other
+//   listener is present.)
+//
+// The globalThis flag keeps a re-run of `init` from stacking duplicate
+// listeners. Skipped in dev: there is no adapter drain there, and any SIGINT
+// listener would stop the first Ctrl+C from exiting `vite dev`.
 const SHUTDOWN_HANDLERS_KEY = Symbol.for('mutuvia.sseShutdownHandlers');
 const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
+type ShutdownSignal = (typeof SHUTDOWN_SIGNALS)[number];
+const SIGNAL_NUMBERS: Record<ShutdownSignal, number> = { SIGTERM: 15, SIGINT: 2 };
 
-/** The signal listener: closes streams, and re-raises if no one else handles the signal. */
-export function onShutdownSignal(signal: NodeJS.Signals): void {
-	closeAll();
-	if (process.listenerCount(signal) === 1) {
-		process.removeListener(signal, shutdownListeners[signal as 'SIGTERM' | 'SIGINT']);
-		process.kill(process.pid, signal);
-	}
-}
+type Listener = (...args: unknown[]) => void;
 
-const shutdownListeners = {
+const shutdownListeners: Record<ShutdownSignal, () => void> = {
 	SIGTERM: () => onShutdownSignal('SIGTERM'),
 	SIGINT: () => onShutdownSignal('SIGINT')
 };
+
+// Listeners present when `init` finished; null while startup is still running.
+let startupListeners: Record<ShutdownSignal, Listener[]> | null = null;
+
+/** Call at the very end of `init`: everything registered so far is not the adapter. */
+export function recordStartupListeners(): void {
+	startupListeners = {
+		SIGTERM: process.listeners('SIGTERM') as Listener[],
+		SIGINT: process.listeners('SIGINT') as Listener[]
+	};
+}
+
+/** Test-only: forgets the startup snapshot (back to "still starting up"). */
+export function resetStartupListenersForTests(): void {
+	startupListeners = null;
+}
+
+function adapterHasTakenOver(signal: ShutdownSignal): boolean {
+	if (!startupListeners) return false;
+	return (process.listeners(signal) as Listener[]).some(
+		(listener) =>
+			listener !== shutdownListeners[signal] && !startupListeners![signal].includes(listener)
+	);
+}
+
+/** The signal listener: closes streams, and exits itself unless the adapter has taken over. */
+export function onShutdownSignal(signal: ShutdownSignal): void {
+	closeAll();
+	if (adapterHasTakenOver(signal)) return;
+	process.exit(128 + SIGNAL_NUMBERS[signal]);
+}
 
 export function ensureShutdownHandlers(): void {
 	if (dev) return;

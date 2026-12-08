@@ -857,3 +857,41 @@ describe('scrubSentryEvent', () => {
 		);
 	});
 });
+
+describe('cookie header span attributes', () => {
+	const cookieData = {
+		'http.request.header.cookie.qr_amount': 'fast:3f1c0b52-aaaa-bbbb-cccc-000000000001',
+		'http.request.header.cookie.qr_accept_intent': 'fast:3f1c0b52-aaaa-bbbb-cccc-000000000002',
+		'http.response.header.set_cookie.qr_amount': 'fast:3f1c0b52-aaaa-bbbb-cccc-000000000003',
+		'http.request.header.user_agent': 'Mozilla/5.0'
+	};
+
+	describe('given a transaction whose span data carries cookie header attributes', () => {
+		const event = scrubSentryEvent({
+			type: 'transaction',
+			contexts: { trace: { trace_id: 't', span_id: 's', data: { ...cookieData } } },
+			spans: [{ span_id: 'c', data: { ...cookieData } }]
+		});
+		const traceData = (event.contexts as { trace: { data: Record<string, unknown> } }).trace.data;
+		const spanData = (event.spans as Array<{ data: Record<string, unknown> }>)[0].data;
+
+		test('then no cookie value survives anywhere in the event', () => {
+			const serialized = JSON.stringify(event);
+			expect(serialized).not.toContain('3f1c0b52');
+			expect(serialized).not.toContain('qr_amount');
+			expect(serialized).not.toContain('qr_accept_intent');
+		});
+
+		test('then contexts.trace.data and spans[].data keep non-cookie attributes', () => {
+			expect(traceData).toEqual({ 'http.request.header.user_agent': 'Mozilla/5.0' });
+			expect(spanData).toEqual({ 'http.request.header.user_agent': 'Mozilla/5.0' });
+		});
+	});
+
+	test('hyphenated cookie header keys are dropped too', () => {
+		const event = scrubSentryEvent({
+			extra: { 'http.response.header.set-cookie': 'a=b', keep: 1 }
+		});
+		expect(event.extra).toEqual({ keep: 1 });
+	});
+});

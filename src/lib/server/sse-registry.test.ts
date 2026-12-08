@@ -16,6 +16,8 @@ import {
 	isDraining,
 	ensureShutdownHandlers,
 	onShutdownSignal,
+	recordStartupListeners,
+	resetStartupListenersForTests,
 	resetDrainingForTests,
 	MAX_CONNECTIONS_PER_USER
 } from '#lib/server/sse-registry.js';
@@ -561,24 +563,42 @@ describe('ensureShutdownHandlers', () => {
 });
 
 describe('onShutdownSignal', () => {
-	let listenerCountSpy: ReturnType<typeof vi.spyOn>;
-	let killSpy: ReturnType<typeof vi.spyOn>;
-	let removeSpy: ReturnType<typeof vi.spyOn>;
+	let listenersSpy: ReturnType<typeof vi.spyOn>;
+	let exitSpy: ReturnType<typeof vi.spyOn>;
+	// Listeners other libraries (e.g. Sentry's flush hook) put on the signal.
+	const unrelated = () => {};
+	const adapter = () => {};
+	let installed: Array<() => void>;
+
+	// Our own listeners are what ensureShutdownHandlers hands to process.on.
+	function ourListener(signal: 'SIGTERM' | 'SIGINT'): () => void {
+		const onSpy = vi.spyOn(process, 'on').mockImplementation(() => process);
+		delete (globalThis as Record<symbol, unknown>)[SHUTDOWN_KEY];
+		ensureShutdownHandlers();
+		const call = onSpy.mock.calls.find((c: unknown[]) => c[0] === signal)!;
+		onSpy.mockRestore();
+		return call[1] as () => void;
+	}
 
 	beforeEach(() => {
-		killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true);
-		removeSpy = vi.spyOn(process, 'removeListener').mockImplementation(() => process);
-		listenerCountSpy = vi.spyOn(process, 'listenerCount');
+		env.dev = false;
+		exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+		listenersSpy = vi
+			.spyOn(process, 'listeners')
+			.mockImplementation((() => installed) as unknown as typeof process.listeners);
+		resetStartupListenersForTests();
 	});
 
 	afterEach(() => {
-		killSpy.mockRestore();
-		removeSpy.mockRestore();
-		listenerCountSpy.mockRestore();
+		exitSpy.mockRestore();
+		listenersSpy.mockRestore();
+		resetStartupListenersForTests();
+		delete (globalThis as Record<symbol, unknown>)[SHUTDOWN_KEY];
 	});
 
-	it('given ours is the only listener (adapter not up yet), closes streams then restores the default by re-raising', () => {
-		listenerCountSpy.mockReturnValue(1);
+	it('given startup is still running with an unrelated listener present, closes streams and exits 143', () => {
+		const ours = ourListener('SIGTERM');
+		installed = [unrelated, ours];
 		const ctrl = makeController();
 		register(userId, sessionId, ctrl);
 
@@ -586,25 +606,42 @@ describe('onShutdownSignal', () => {
 
 		expect(ctrl.close).toHaveBeenCalledOnce();
 		expect(isDraining()).toBe(true);
-		expect(removeSpy).toHaveBeenCalledWith('SIGTERM', expect.any(Function));
-		expect(killSpy).toHaveBeenCalledWith(process.pid, 'SIGTERM');
+		expect(exitSpy).toHaveBeenCalledWith(143);
 	});
 
-	it('given the adapter has installed its own listener, closes streams and does nothing more', () => {
-		listenerCountSpy.mockReturnValue(2);
+	it('given init finished but the adapter has not installed its handlers yet, exits', () => {
+		const ours = ourListener('SIGTERM');
+		installed = [unrelated, ours];
+		recordStartupListeners();
+
+		onShutdownSignal('SIGTERM');
+
+		expect(isDraining()).toBe(true);
+		expect(exitSpy).toHaveBeenCalledWith(143);
+	});
+
+	it('given the adapter installed a listener after init, closes streams and does not exit', () => {
+		const ours = ourListener('SIGTERM');
+		installed = [unrelated, ours];
+		recordStartupListeners();
+		installed = [unrelated, ours, adapter];
 		const ctrl = makeController();
 		register(userId, sessionId, ctrl);
 
-		onShutdownSignal('SIGINT');
+		onShutdownSignal('SIGTERM');
 
 		expect(ctrl.close).toHaveBeenCalledOnce();
 		expect(isDraining()).toBe(true);
-		expect(removeSpy).not.toHaveBeenCalled();
-		expect(killSpy).not.toHaveBeenCalled();
+		expect(exitSpy).not.toHaveBeenCalled();
+	});
+
+	it('exits 130 on SIGINT', () => {
+		installed = [ourListener('SIGINT')];
+		onShutdownSignal('SIGINT');
+		expect(exitSpy).toHaveBeenCalledWith(130);
 	});
 
 	it('is safe to call repeatedly (closeAll is idempotent)', () => {
-		listenerCountSpy.mockReturnValue(2);
 		expect(() => {
 			onShutdownSignal('SIGTERM');
 			onShutdownSignal('SIGTERM');

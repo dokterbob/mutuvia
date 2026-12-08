@@ -31,6 +31,9 @@ services:
       start_period: 10s
       retries: 3
     restart: unless-stopped
+    # Must exceed the adapter's SHUTDOWN_TIMEOUT (default 30 s); Compose's own
+    # default would SIGKILL after 10 s and cut off in-flight requests.
+    stop_grace_period: 35s
 
   # ── PostgreSQL deployment ────────────────────────────────────────────────────
   app-postgres:
@@ -51,6 +54,8 @@ services:
       start_period: 10s
       retries: 3
     restart: unless-stopped
+    # Must exceed SHUTDOWN_TIMEOUT (see app-sqlite).
+    stop_grace_period: 35s
 
   postgres:
     profiles: ['postgres']
