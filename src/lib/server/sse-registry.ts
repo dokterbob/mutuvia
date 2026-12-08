@@ -79,12 +79,17 @@ export function resetDrainingForTests(): void {
 // first. So on the same signals we close every SSE stream (clients reconnect
 // on their own).
 //
-// Installed lazily, on the first registered stream, NOT from the `init` hook:
-// the adapter installs its own SIGTERM/SIGINT handlers only after
-// `server.init()` (migrations etc.) finishes. A listener registered during
-// `init` would swallow a SIGTERM that arrives mid-startup (closing an empty
-// registry) and the server would then start listening anyway. By the time a
-// stream exists, init is done and the adapter's handlers are in place.
+// Installed from the top of `handle` (src/hooks.server.ts), synchronously
+// before any `await`, NOT from the `init` hook and NOT on first stream:
+// - `init` runs before @sveltejs/adapter-bun installs its own handlers, so a
+//   listener registered there would swallow a SIGTERM that arrives mid-startup
+//   (closing an empty registry) and the server would then start listening.
+//   adapter-bun calls `Bun.serve()` and installs its handlers in the same
+//   synchronous module body after `await server.init()`, so by the time any
+//   request reaches `handle` those handlers exist.
+// - Installing on the first stream would leave a fresh instance with no
+//   handler: SIGTERM would never run closeAll(), and the first /api/events
+//   request still awaiting auth would then register and hold the drain open.
 //
 // It deliberately doesn't call process.exit() or stop the server — the
 // adapter's own handler does the draining and exiting. The globalThis flag
@@ -93,7 +98,7 @@ export function resetDrainingForTests(): void {
 // first Ctrl+C from exiting `vite dev`.
 const SHUTDOWN_HANDLERS_KEY = Symbol.for('mutuvia.sseShutdownHandlers');
 
-function registerShutdownHandlers(): void {
+export function ensureShutdownHandlers(): void {
 	if (dev) return;
 	const g = globalThis as Record<symbol, unknown>;
 	if (g[SHUTDOWN_HANDLERS_KEY]) return;
@@ -158,8 +163,7 @@ function closeEntry(entry: Entry, evicted: boolean): void {
  * to also unregister/close redundantly (both are idempotent).
  *
  * Returns `false` (registering nothing) once shutdown has begun — see
- * `isDraining()`. The first successful registration also installs the
- * SIGTERM/SIGINT handlers (see `registerShutdownHandlers`).
+ * `isDraining()`.
  */
 export function register(
 	userId: string,
@@ -168,8 +172,6 @@ export function register(
 	dispose: () => void = () => {}
 ): boolean {
 	if (draining) return false;
-	registerShutdownHandlers();
-
 	let userEntries = byUser.get(userId);
 	if (!userEntries) {
 		userEntries = [];

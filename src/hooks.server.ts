@@ -13,6 +13,7 @@ import { svelteKitHandler } from 'better-auth/svelte-kit';
 import { building } from '$app/env';
 import { getSessionUnlessSentryTunnel } from '#lib/server/sentry.js';
 import { isStreamingEndpoint } from '#lib/server/sse-middleware.js';
+import { ensureShutdownHandlers } from '#lib/server/sse-registry.js';
 import { extractAcceptUrl } from '#lib/share-url.js';
 import { withTrustedIpHeader } from '#lib/server/trusted-ip.js';
 import { applySecurityHeaders } from '#lib/server/security-headers.js';
@@ -223,6 +224,8 @@ function finalizeResponse(event: Parameters<Handle>[0]['event'], response: Respo
  * user, so they go straight to authHandle.
  */
 export const handle: Handle = async ({ event, resolve }) => {
+	// Synchronously, before any await: see ensureShutdownHandlers.
+	ensureShutdownHandlers();
 	const response = isStreamingEndpoint(event.url.pathname)
 		? await authHandle({ event, resolve })
 		: await mainSequence({ event, resolve });

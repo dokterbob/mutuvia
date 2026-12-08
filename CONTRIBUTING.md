@@ -11,7 +11,7 @@ bun run db:migrate   # apply database migrations
 bun run dev          # start the dev server
 ```
 
-Requires [Bun](https://bun.sh) 1.1+. PostgreSQL is optional — SQLite is the default (`DB_PROVIDER=sqlite`). To use PostgreSQL locally: `docker compose up -d`, then set `DB_PROVIDER=pg`.
+Requires [Bun](https://bun.sh) 1.4+. PostgreSQL is optional — SQLite is the default (`DB_PROVIDER=sqlite`). To use PostgreSQL locally: `docker compose up -d`, then set `DB_PROVIDER=pg`.
 
 ## Git Workflow
 

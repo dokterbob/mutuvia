@@ -66,7 +66,12 @@ export interface SecurityHeaderInput {
 export function buildSecurityHeaders(input: SecurityHeaderInput): Record<string, string> {
 	const headers: Record<string, string> = {
 		'x-content-type-options': 'nosniff',
-		'referrer-policy': 'no-referrer',
+		// `same-origin`, not `no-referrer`: both send no Referer cross-origin, so
+		// payment-link URLs never leak to third parties. But under `no-referrer`
+		// browsers serialise the Origin of a native form POST navigation as
+		// `null`, which SvelteKit 3's CSRF check rejects with 403 (Home's
+		// "Resume" form). Same-origin requests keep a real Origin.
+		'referrer-policy': 'same-origin',
 		// Camera is granted to same-origin content only — the QR scanner needs
 		// it; geolocation/microphone are never used anywhere in the app.
 		'permissions-policy': 'camera=(self), geolocation=(), microphone=()',

@@ -65,7 +65,10 @@ export function withTrustedIpHeader<E extends RequestEvent>(event: E): E {
 	// literal (isIP: 4 or 6, 0 = invalid; IPv4-mapped `::ffff:1.2.3.4` and
 	// `::1`/`127.0.0.1` are valid) exactly like a throw: fail closed on Better
 	// Auth routes, otherwise continue with the header absent.
-	const valid = !!address && isIP(address) !== 0;
+	// Better Auth's own validator (a zod ipv4/ipv6 check in
+	// @better-auth/core utils/ip) rejects IPv6 zone ids (`fe80::1%en0`) that
+	// node:net accepts; it isn't a declared dependency here, so mirror it.
+	const valid = !!address && isIP(address) !== 0 && !address.includes('%');
 	if (!valid && isBetterAuthPath(event.url.pathname)) {
 		throw new Error('Client address could not be determined for a Better Auth request');
 	}

@@ -10,6 +10,9 @@ A minimal mutual credit app for small communities. Members send and receive cred
 
 ## Quick Start
 
+Requires [Bun](https://bun.sh) 1.4+ (`@sveltejs/adapter-bun` refuses to start on older versions;
+`bun install` does not enforce `engines`).
+
 ```bash
 # Install dependencies (also installs the pre-commit format hook)
 bun install
@@ -188,7 +191,7 @@ that's missing) rather than with an obvious error:
   itself builds — QR links, auth trusted-origin checks) — see the paragraph above. The adapter
   validates these strictly and fails at startup on an `ORIGIN` without a scheme (e.g.
   `example.com` instead of `https://example.com`); a request whose `PROTOCOL_HEADER` value is
-  anything other than `http`/`https` gets a 400.
+  anything other than `http`/`https` gets a 400 (only when `ORIGIN` is unset).
 - **`ADDRESS_HEADER` / `XFF_DEPTH`** — also `@sveltejs/adapter-bun`'s own env vars, read directly by
   `event.getClientAddress()`. Without `ADDRESS_HEADER` set to the proxy's real client-IP header
   (e.g. `X-Forwarded-For`), every visitor behind the proxy shares one rate-limit bucket (see
@@ -197,7 +200,8 @@ that's missing) rather than with an obvious error:
   than one proxy is in the chain (counted from the right of the header; must be a number ≥ 1 —
   `XFF_DEPTH=0` or a non-numeric value fails at startup). `PORT_HEADER` is likewise a header
   _name_ (e.g. `x-forwarded-port`); a request whose header _value_ is non-numeric gets a 400 at
-  request time — it is not a startup failure.
+  request time (only when `ORIGIN` is unset; with `ORIGIN` set the adapter never reads it) — it
+  is not a startup failure.
 
   **Trust boundary**: when `ADDRESS_HEADER` is set, the app port must be reachable **only**
   through the trusted proxy. Otherwise a client can send that header itself, spoof its IP and
@@ -282,7 +286,7 @@ never reach that code at all — see "Known gaps" below.
   termination). `HSTS_MAX_AGE_SECONDS` / `HSTS_INCLUDE_SUBDOMAINS` control it; `includeSubDomains`
   and `preload` are off by default, since this app can't know whether you control every subdomain
   of your deployment's domain.
-- **`X-Content-Type-Options: nosniff`**, **`Referrer-Policy: no-referrer`**,
+- **`X-Content-Type-Options: nosniff`**, **`Referrer-Policy: same-origin`** (no Referer is ever sent cross-origin, so payment-link URLs don't leak; same-origin form POSTs keep a real `Origin`, which SvelteKit's CSRF check needs),
   **`Permissions-Policy: camera=(self), geolocation=(), microphone=()`** (camera is granted to
   same-origin content for the QR scanner; geolocation/microphone are never used),
   **`X-Frame-Options: DENY`** and **`Cross-Origin-Opener-Policy: same-origin`** (legacy/defense-in-

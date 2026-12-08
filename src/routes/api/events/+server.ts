@@ -67,7 +67,12 @@ export const GET: RequestHandler = ({ locals }) => {
 	const stream = new ReadableStream<Uint8Array>({
 		start(controller) {
 			ctrl = controller;
-			register(userId, sessionId, ctrl, dispose);
+			if (!register(userId, sessionId, ctrl, dispose)) {
+				// Defensive: shutdown began between the isDraining() check and here.
+				closed = true;
+				controller.close();
+				return;
+			}
 
 			const sendPing = () => {
 				try {

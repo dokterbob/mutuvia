@@ -72,6 +72,11 @@ vi.mock('better-auth/svelte-kit', () => ({
 	svelteKitHandler: svelteKitHandlerMock
 }));
 
+const { ensureShutdownHandlersMock } = vi.hoisted(() => ({ ensureShutdownHandlersMock: vi.fn() }));
+vi.mock('#lib/server/sse-registry.js', () => ({
+	ensureShutdownHandlers: ensureShutdownHandlersMock
+}));
+
 vi.mock('$app/env', () => ({
 	building: false
 }));
@@ -244,6 +249,22 @@ describe('handle — security headers (src/lib/server/security-headers.ts)', () 
 		return input;
 	}
 
+	describe('shutdown handlers', () => {
+		test('are ensured on every request, before the session lookup awaits anything', async () => {
+			let calledBeforeLookup = false;
+			getSessionMock.mockImplementationOnce(async () => {
+				calledBeforeLookup = ensureShutdownHandlersMock.mock.calls.length > 0;
+				return null;
+			});
+			ensureShutdownHandlersMock.mockClear();
+
+			await handle(makeEvent('https://example.test/api/events'));
+
+			expect(ensureShutdownHandlersMock).toHaveBeenCalledOnce();
+			expect(calledBeforeLookup).toBe(true);
+		});
+	});
+
 	// Uses the streaming endpoint (api/events) throughout — it skips
 	// sequence(), which needs SvelteKit's internal request store and can't
 	// run in a unit test — so `event.locals.user` is seeded directly instead
@@ -256,7 +277,7 @@ describe('handle — security headers (src/lib/server/security-headers.ts)', () 
 			const result = await handle(input);
 
 			expect(result.headers.get('x-content-type-options')).toBe('nosniff');
-			expect(result.headers.get('referrer-policy')).toBe('no-referrer');
+			expect(result.headers.get('referrer-policy')).toBe('same-origin');
 			expect(result.headers.get('permissions-policy')).toBe(
 				'camera=(self), geolocation=(), microphone=()'
 			);

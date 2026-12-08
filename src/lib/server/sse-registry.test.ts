@@ -14,6 +14,7 @@ import {
 	closeSession,
 	closeAll,
 	isDraining,
+	ensureShutdownHandlers,
 	resetDrainingForTests,
 	MAX_CONNECTIONS_PER_USER
 } from '#lib/server/sse-registry.js';
@@ -521,7 +522,7 @@ describe('draining (shutdown has begun)', () => {
 	});
 });
 
-describe('shutdown signal handlers', () => {
+describe('ensureShutdownHandlers', () => {
 	let onceSpy: ReturnType<typeof vi.spyOn>;
 
 	beforeEach(() => {
@@ -535,27 +536,25 @@ describe('shutdown signal handlers', () => {
 		delete (globalThis as Record<symbol, unknown>)[SHUTDOWN_KEY];
 	});
 
-	it('are not installed until the first stream registers', () => {
-		expect(onceSpy).not.toHaveBeenCalled();
-		register(userId, sessionId, makeController());
+	it('installs closeAll on SIGTERM and SIGINT even if no stream was ever registered', () => {
+		ensureShutdownHandlers();
 		expect(onceSpy.mock.calls.map((c: unknown[]) => c[0])).toEqual(['SIGTERM', 'SIGINT']);
 		expect(onceSpy.mock.calls[0][1]).toBe(closeAll);
 	});
 
-	it('are installed at most once across registrations', () => {
-		register(userId, sessionId, makeController());
-		register(userId, `${sessionId}-2`, makeController());
+	it('is installed at most once across calls', () => {
+		ensureShutdownHandlers();
+		ensureShutdownHandlers();
 		expect(onceSpy).toHaveBeenCalledTimes(2);
 	});
 
-	it('are skipped in dev, where a SIGINT listener would break the first Ctrl+C', () => {
+	it('is skipped in dev, where a SIGINT listener would break the first Ctrl+C', () => {
 		env.dev = true;
-		register(userId, sessionId, makeController());
+		ensureShutdownHandlers();
 		expect(onceSpy).not.toHaveBeenCalled();
 	});
 
-	it('are not installed when registration is refused while draining', () => {
-		closeAll();
+	it('is not triggered by registering a stream', () => {
 		register(userId, sessionId, makeController());
 		expect(onceSpy).not.toHaveBeenCalled();
 	});

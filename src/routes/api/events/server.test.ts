@@ -118,6 +118,19 @@ describe('GET /api/events', () => {
 		});
 	});
 
+	describe('given shutdown began on an instance that never had a stream', () => {
+		afterEach(() => resetDrainingForTests());
+
+		it('closeAll() on an empty registry still makes the next request get 503 and no stream', () => {
+			closeAll();
+
+			const response = GET(makeEvent({ id: nextUserId() })) as Response;
+
+			expect(response.status).toBe(503);
+			expect(response.body).toBeNull();
+		});
+	});
+
 	describe('given no authenticated user', () => {
 		it('returns 401', () => {
 			// When
