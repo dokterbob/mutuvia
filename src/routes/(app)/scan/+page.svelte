@@ -7,6 +7,9 @@
 
 	let invalidMessage: string | undefined = $state();
 	let invalidTimeout: ReturnType<typeof setTimeout> | undefined;
+	// Bumped to remount <QrScanner> (which stops its detection loop once
+	// onScan returns true) when the navigation it accepted then fails.
+	let scannerKey = $state(0);
 
 	function showInvalid() {
 		invalidMessage = m.scan_invalid_qr();
@@ -27,6 +30,8 @@
 			// purely defensive today.)
 			goto(path).catch((err) => {
 				if (isRouteMissingError(err)) showInvalid();
+				// We stayed on this page, so the scanner must read codes again.
+				scannerKey++;
 			});
 			return true;
 		}
@@ -48,7 +53,9 @@
 		<h1 class="font-serif text-base">{m.scan_title()}</h1>
 	</div>
 
-	<QrScanner onScan={handleScan} />
+	{#key scannerKey}
+		<QrScanner onScan={handleScan} />
+	{/key}
 
 	{#if invalidMessage}
 		<div class="mt-4 rounded-xl bg-destructive/10 px-4 py-3 text-center text-sm text-destructive">

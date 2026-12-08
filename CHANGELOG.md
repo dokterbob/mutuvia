@@ -24,7 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - The navigation loading bar was always visible.
 - Better Auth now fails closed when the client address is undefined, instead of sharing one rate-limit bucket.
-- Home's "Resume" button for a paused QR returned 403: with `Referrer-Policy: no-referrer` browsers send `Origin: null` on a native form POST, which SvelteKit 3's CSRF check rejects. The policy is now `same-origin` (still no Referer cross-origin).
+- Home's "Resume" button for a paused QR returned 403: with `Referrer-Policy: no-referrer` browsers send `Origin: null` on a native form POST, which SvelteKit 3's CSRF check rejects. The policy is now `strict-origin`: only the bare origin is sent as Referer, never a path or query, so payment links and OTP destinations don't reach proxy logs.
 
 ### Security
 
@@ -34,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `IDLE_TIMEOUT` is renamed `CONNECTION_IDLE_TIMEOUT` (seconds, max 255); the old name is ignored and the app warns at startup if it is still set. New optional `SHUTDOWN_TIMEOUT` (graceful drain, default 30 s).
 - `@sveltejs/adapter-bun` validates its variables strictly: an `ORIGIN` without a scheme or `XFF_DEPTH=0`/a non-numeric value now fail at startup. `PORT_HEADER` is a header _name_ (e.g. `x-forwarded-port`); a request whose header _value_ is non-numeric, or a `PROTOCOL_HEADER` value other than `http`/`https`, gets a 400 at request time — and only when `ORIGIN` is unset (with `ORIGIN` set, the adapter never derives the origin from request headers).
-- Any adapter variable set to an empty value now crashes startup (`ORIGIN=`, `XFF_DEPTH=`, `CONNECTION_IDLE_TIMEOUT=`, `BODY_SIZE_LIMIT=`, `SHUTDOWN_TIMEOUT=`, `REUSE_PORT=`, `IPV6_ONLY=`, `DEVELOPMENT=`; `PORT=` is the exception). They abort with `Invalid value for environment variable …` (the old adapter treated an empty `ORIGIN` as unset). Unset them rather than leaving them blank.
+- These adapter variables now crash startup when set to an empty value: `ORIGIN`, `XFF_DEPTH`, `CONNECTION_IDLE_TIMEOUT`, `BODY_SIZE_LIMIT`, `SHUTDOWN_TIMEOUT`, `REUSE_PORT`, `IPV6_ONLY` and `DEVELOPMENT`. They abort with `Invalid value for environment variable …` (the old adapter treated an empty `ORIGIN` as unset). Unset them rather than leaving them blank. An empty `ADDRESS_HEADER`, `PROTOCOL_HEADER`, `HOST_HEADER` or `PORT_HEADER` is instead silently treated as unset: behind a proxy the server starts but every visitor shares the proxy's rate-limit bucket (the existing startup warning about a missing `ADDRESS_HEADER` fires for an empty value too).
 - With `ADDRESS_HEADER` set, the app port must be reachable only through the trusted proxy (bind to loopback for a host proxy, private network for a container proxy), or clients can spoof their IP and bypass auth rate limiting. Better Auth routes now also fail closed when the resolved address is not a single IP literal.
 - Health probes must send a `Host` header: the adapter returns 400 without one, even with `ORIGIN` set, so HTTP/1.0 probes without it (e.g. HAProxy's default `httpchk`) fail. The Docker `HEALTHCHECK` (`wget`) is fine.
 - SvelteKit 3's CSRF check also covers bodyless requests: POST/PUT/PATCH/DELETE with no `Content-Type` and a missing or cross-site `Origin` get 403 (e.g. `curl -X POST /api/auth/sign-out` without `Origin`). Browsers are unaffected; scripts and other non-browser clients must send `Origin`.

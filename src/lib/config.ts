@@ -481,7 +481,7 @@ export function validateConfig(): void {
 	// this errs toward warning rather than staying silent.
 	if (!env.ADDRESS_HEADER) {
 		console.warn(
-			'[WARNING] ADDRESS_HEADER is not set. If this server is behind a reverse proxy, rate ' +
+			'[WARNING] ADDRESS_HEADER is not set (or is empty). If this server is behind a reverse proxy, rate ' +
 				"limiting will bucket every visitor by the proxy's own address instead of their real " +
 				"IP — set ADDRESS_HEADER (and XFF_DEPTH) for @sveltejs/adapter-bun. See README's " +
 				'"Reverse proxy / client IP" section.'

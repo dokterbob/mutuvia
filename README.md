@@ -286,7 +286,7 @@ never reach that code at all — see "Known gaps" below.
   termination). `HSTS_MAX_AGE_SECONDS` / `HSTS_INCLUDE_SUBDOMAINS` control it; `includeSubDomains`
   and `preload` are off by default, since this app can't know whether you control every subdomain
   of your deployment's domain.
-- **`X-Content-Type-Options: nosniff`**, **`Referrer-Policy: same-origin`** (no Referer is ever sent cross-origin, so payment-link URLs don't leak; same-origin form POSTs keep a real `Origin`, which SvelteKit's CSRF check needs),
+- **`X-Content-Type-Options: nosniff`**, **`Referrer-Policy: strict-origin`** (only the bare origin is ever sent as Referer, never a path or query, so payment links and OTP destinations stay out of access logs; same-origin form POSTs keep a real `Origin`, which SvelteKit's CSRF check needs),
   **`Permissions-Policy: camera=(self), geolocation=(), microphone=()`** (camera is granted to
   same-origin content for the QR scanner; geolocation/microphone are never used),
   **`X-Frame-Options: DENY`** and **`Cross-Origin-Opener-Policy: same-origin`** (legacy/defense-in-

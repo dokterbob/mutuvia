@@ -49,6 +49,27 @@ describe('scan page', () => {
 		});
 	});
 
+	describe('Given a navigation that goto() rejects after the scanner accepted the code', () => {
+		test('→ the scanner is restarted instead of staying stopped', async () => {
+			gotoMock.mockRejectedValue(new Error('https://svelte.dev/e/kit/navigation_route_missing'));
+			render(ScanPage);
+
+			await scan('https://app.example.com/accept/abc123');
+
+			await waitFor(() => expect(screen.getByTestId('scanner-state').textContent).toBe('scanning'));
+		});
+
+		test('→ a successful navigation leaves the scanner stopped', async () => {
+			gotoMock.mockResolvedValue(undefined);
+			render(ScanPage);
+
+			await scan('https://app.example.com/accept/abc123');
+			await new Promise((r) => setTimeout(r, 0));
+
+			expect(screen.getByTestId('scanner-state').textContent).toBe('stopped');
+		});
+	});
+
 	describe('Given a navigation that goto() rejects because it was cancelled or aborted', () => {
 		test.each(['navigation cancelled', 'navigation aborted'])(
 			'→ (%s) does not show the invalid-QR message',

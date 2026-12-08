@@ -25,6 +25,9 @@ import { applySecurityHeaders } from '#lib/server/security-headers.js';
  * no env-var timing issues around DB_FILE_NAME / DATABASE_URL.
  */
 export const init: ServerInit = async () => {
+	// First thing in init, before migrations: see ensureShutdownHandlers.
+	ensureShutdownHandlers();
+
 	// Runs once when the server actually starts — never during `vite build`
 	// or prerendering — so it's safe to throw here on missing/weak secrets
 	// without breaking CI or the Docker build stage.
@@ -224,8 +227,6 @@ function finalizeResponse(event: Parameters<Handle>[0]['event'], response: Respo
  * user, so they go straight to authHandle.
  */
 export const handle: Handle = async ({ event, resolve }) => {
-	// Synchronously, before any await: see ensureShutdownHandlers.
-	ensureShutdownHandlers();
 	const response = isStreamingEndpoint(event.url.pathname)
 		? await authHandle({ event, resolve })
 		: await mainSequence({ event, resolve });

@@ -65,6 +65,10 @@ describe('withTrustedIpHeader', () => {
 			['an IPv4 host:port', '1.2.3.4:5678'],
 			['empty', ''],
 			['an IPv6 zone id', 'fe80::1%en0'],
+			['an IPv6 zone id (numeric)', 'fe80::1%1'],
+			['embedded IPv4 that the URL parser rejects (1)', '1:2:3:4::1.2.3.4'],
+			['embedded IPv4 that the URL parser rejects (2)', '::1:2:3:4:1.2.3.4'],
+			['embedded IPv4 that the URL parser rejects (3)', '759a:7d2c:4a70:e919::27.80.2.182'],
 			['an encoded IPv6 zone id', 'fe80::1%25en0'],
 			['a list of addresses', '1.2.3.4, 5.6.7.8']
 		])('%s: fails closed on a Better Auth route', (_label, value) => {

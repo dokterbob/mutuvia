@@ -28,11 +28,11 @@ describe('isSensitivePath', () => {
 });
 
 describe('buildSecurityHeaders', () => {
-	test('always sets nosniff, same-origin referrer-policy, permissions-policy, X-Frame-Options and COOP', () => {
+	test('always sets nosniff, strict-origin referrer-policy, permissions-policy, X-Frame-Options and COOP', () => {
 		const headers = buildSecurityHeaders(BASE_INPUT);
 
 		expect(headers['x-content-type-options']).toBe('nosniff');
-		expect(headers['referrer-policy']).toBe('same-origin');
+		expect(headers['referrer-policy']).toBe('strict-origin');
 		expect(headers['permissions-policy']).toBe('camera=(self), geolocation=(), microphone=()');
 		expect(headers['x-frame-options']).toBe('DENY');
 		expect(headers['cross-origin-opener-policy']).toBe('same-origin');

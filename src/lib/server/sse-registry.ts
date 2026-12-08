@@ -76,35 +76,51 @@ export function resetDrainingForTests(): void {
 // @sveltejs/adapter-bun's graceful shutdown (SIGTERM/SIGINT) waits up to
 // SHUTDOWN_TIMEOUT (30 s) for in-flight requests, and an open `/api/events`
 // stream never finishes by itself — a deploy would hit the container's SIGKILL
-// first. So on the same signals we close every SSE stream (clients reconnect
-// on their own).
+// first. So on the same signals we mark the registry draining and close every
+// SSE stream (clients reconnect on their own).
 //
-// Installed from the top of `handle` (src/hooks.server.ts), synchronously
-// before any `await`, NOT from the `init` hook and NOT on first stream:
-// - `init` runs before @sveltejs/adapter-bun installs its own handlers, so a
-//   listener registered there would swallow a SIGTERM that arrives mid-startup
-//   (closing an empty registry) and the server would then start listening.
-//   adapter-bun calls `Bun.serve()` and installs its handlers in the same
-//   synchronous module body after `await server.init()`, so by the time any
-//   request reaches `handle` those handlers exist.
-// - Installing on the first stream would leave a fresh instance with no
-//   handler: SIGTERM would never run closeAll(), and the first /api/events
-//   request still awaiting auth would then register and hold the drain open.
+// Installed from the `init` hook, with a persistent `process.on` listener:
+// - Installing later (on first request, or first stream) leaves windows where
+//   a SIGTERM is missed — e.g. Kit awaits the lazy `route.endpoint()` import
+//   BEFORE calling `handle`, so a stream could register after a missed signal
+//   and hold the drain open.
+// - But adapter-bun installs its own handlers only after `init` finishes. If
+//   ours is the ONLY listener (we're still in init/migrations), our listener
+//   would swallow the signal and the server would go on to start listening.
+//   So in that case we restore the default behaviour: remove our listener and
+//   re-raise the signal, which terminates the process as it would without us
+//   (exit 128+n; verified under Bun). Once adapter-bun's handlers exist
+//   (listenerCount > 1) we do nothing more: the adapter drains and exits, and
+//   a second signal still reaches its force exit.
 //
-// It deliberately doesn't call process.exit() or stop the server — the
-// adapter's own handler does the draining and exiting. The globalThis flag
-// keeps a module re-evaluation from stacking duplicate listeners. Skipped in
-// dev: there is no adapter drain there, and any SIGINT listener would stop the
-// first Ctrl+C from exiting `vite dev`.
+// It deliberately doesn't call process.exit() or stop the server. The
+// globalThis flag keeps a re-run of `init` from stacking duplicate listeners.
+// Skipped in dev: there is no adapter drain there, and any SIGINT listener
+// would stop the first Ctrl+C from exiting `vite dev`.
 const SHUTDOWN_HANDLERS_KEY = Symbol.for('mutuvia.sseShutdownHandlers');
+const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
+
+/** The signal listener: closes streams, and re-raises if no one else handles the signal. */
+export function onShutdownSignal(signal: NodeJS.Signals): void {
+	closeAll();
+	if (process.listenerCount(signal) === 1) {
+		process.removeListener(signal, shutdownListeners[signal as 'SIGTERM' | 'SIGINT']);
+		process.kill(process.pid, signal);
+	}
+}
+
+const shutdownListeners = {
+	SIGTERM: () => onShutdownSignal('SIGTERM'),
+	SIGINT: () => onShutdownSignal('SIGINT')
+};
 
 export function ensureShutdownHandlers(): void {
 	if (dev) return;
 	const g = globalThis as Record<symbol, unknown>;
 	if (g[SHUTDOWN_HANDLERS_KEY]) return;
 	g[SHUTDOWN_HANDLERS_KEY] = true;
-	for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-		process.once(signal, closeAll);
+	for (const signal of SHUTDOWN_SIGNALS) {
+		process.on(signal, shutdownListeners[signal]);
 	}
 }
 

@@ -15,6 +15,7 @@ import {
 	closeAll,
 	isDraining,
 	ensureShutdownHandlers,
+	onShutdownSignal,
 	resetDrainingForTests,
 	MAX_CONNECTIONS_PER_USER
 } from '#lib/server/sse-registry.js';
@@ -523,39 +524,90 @@ describe('draining (shutdown has begun)', () => {
 });
 
 describe('ensureShutdownHandlers', () => {
-	let onceSpy: ReturnType<typeof vi.spyOn>;
+	let onSpy: ReturnType<typeof vi.spyOn>;
 
 	beforeEach(() => {
 		delete (globalThis as Record<symbol, unknown>)[SHUTDOWN_KEY];
-		onceSpy = vi.spyOn(process, 'once').mockImplementation(() => process);
+		onSpy = vi.spyOn(process, 'on').mockImplementation(() => process);
 		env.dev = false;
 	});
 
 	afterEach(() => {
-		onceSpy.mockRestore();
+		onSpy.mockRestore();
 		delete (globalThis as Record<symbol, unknown>)[SHUTDOWN_KEY];
 	});
 
-	it('installs closeAll on SIGTERM and SIGINT even if no stream was ever registered', () => {
+	it('installs persistent SIGTERM and SIGINT listeners, even if no stream was ever registered', () => {
 		ensureShutdownHandlers();
-		expect(onceSpy.mock.calls.map((c: unknown[]) => c[0])).toEqual(['SIGTERM', 'SIGINT']);
-		expect(onceSpy.mock.calls[0][1]).toBe(closeAll);
+		expect(onSpy.mock.calls.map((c: unknown[]) => c[0])).toEqual(['SIGTERM', 'SIGINT']);
 	});
 
 	it('is installed at most once across calls', () => {
 		ensureShutdownHandlers();
 		ensureShutdownHandlers();
-		expect(onceSpy).toHaveBeenCalledTimes(2);
+		expect(onSpy).toHaveBeenCalledTimes(2);
 	});
 
 	it('is skipped in dev, where a SIGINT listener would break the first Ctrl+C', () => {
 		env.dev = true;
 		ensureShutdownHandlers();
-		expect(onceSpy).not.toHaveBeenCalled();
+		expect(onSpy).not.toHaveBeenCalled();
 	});
 
 	it('is not triggered by registering a stream', () => {
 		register(userId, sessionId, makeController());
-		expect(onceSpy).not.toHaveBeenCalled();
+		expect(onSpy).not.toHaveBeenCalled();
+	});
+});
+
+describe('onShutdownSignal', () => {
+	let listenerCountSpy: ReturnType<typeof vi.spyOn>;
+	let killSpy: ReturnType<typeof vi.spyOn>;
+	let removeSpy: ReturnType<typeof vi.spyOn>;
+
+	beforeEach(() => {
+		killSpy = vi.spyOn(process, 'kill').mockImplementation(() => true);
+		removeSpy = vi.spyOn(process, 'removeListener').mockImplementation(() => process);
+		listenerCountSpy = vi.spyOn(process, 'listenerCount');
+	});
+
+	afterEach(() => {
+		killSpy.mockRestore();
+		removeSpy.mockRestore();
+		listenerCountSpy.mockRestore();
+	});
+
+	it('given ours is the only listener (adapter not up yet), closes streams then restores the default by re-raising', () => {
+		listenerCountSpy.mockReturnValue(1);
+		const ctrl = makeController();
+		register(userId, sessionId, ctrl);
+
+		onShutdownSignal('SIGTERM');
+
+		expect(ctrl.close).toHaveBeenCalledOnce();
+		expect(isDraining()).toBe(true);
+		expect(removeSpy).toHaveBeenCalledWith('SIGTERM', expect.any(Function));
+		expect(killSpy).toHaveBeenCalledWith(process.pid, 'SIGTERM');
+	});
+
+	it('given the adapter has installed its own listener, closes streams and does nothing more', () => {
+		listenerCountSpy.mockReturnValue(2);
+		const ctrl = makeController();
+		register(userId, sessionId, ctrl);
+
+		onShutdownSignal('SIGINT');
+
+		expect(ctrl.close).toHaveBeenCalledOnce();
+		expect(isDraining()).toBe(true);
+		expect(removeSpy).not.toHaveBeenCalled();
+		expect(killSpy).not.toHaveBeenCalled();
+	});
+
+	it('is safe to call repeatedly (closeAll is idempotent)', () => {
+		listenerCountSpy.mockReturnValue(2);
+		expect(() => {
+			onShutdownSignal('SIGTERM');
+			onShutdownSignal('SIGTERM');
+		}).not.toThrow();
 	});
 });
