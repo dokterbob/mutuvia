@@ -1,12 +1,12 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
-	import { getLocale } from '$lib/paraglide/runtime.js';
+	import * as m from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { goto } from '$app/navigation';
-	import { Button } from '$lib/components/ui/button';
+	import { Button } from '#lib/components/ui/button/index.js';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
-	import { formatTimeRemaining, remainingSeconds } from '$lib/format-time';
-	import { now } from '$lib/now.svelte';
+	import { formatTimeRemaining, remainingSeconds } from '#lib/format-time.js';
+	import { now } from '#lib/now.svelte.js';
 
 	let { data } = $props();
 

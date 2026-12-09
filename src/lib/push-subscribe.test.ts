@@ -11,11 +11,9 @@ const { vapidKeyRef } = vi.hoisted(() => ({
 	vapidKeyRef: { value: 'BNxaGFSBTkP3WyGi6ZlDtGDd2ZJD9vRSNKpYKNuOjeo=' }
 }));
 
-vi.mock('$env/dynamic/public', () => ({
-	env: {
-		get PUBLIC_VAPID_KEY() {
-			return vapidKeyRef.value;
-		}
+vi.mock('$app/env/public', () => ({
+	get PUBLIC_VAPID_KEY() {
+		return vapidKeyRef.value;
 	}
 }));
 

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { redirect, fail } from '@sveltejs/kit';
-import { db } from '$lib/server/db';
-import { appUsers } from '$lib/server/schema';
+import { db } from '#lib/server/db.js';
+import { appUsers } from '#lib/server/schema.js';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
 import type { PageServerLoad, Actions } from './$types';
-import { config } from '$lib/config';
-import { consumeQrReturnTo } from '$lib/server/qr-return';
+import { config } from '#lib/config.js';
+import { consumeQrReturnTo } from '#lib/server/qr-return.js';
 
 export const load: PageServerLoad = async ({ parent }) => {
 	const { isAuthenticated } = await parent();

@@ -85,20 +85,20 @@ const {
 // Module mocks
 // ---------------------------------------------------------------------------
 
-vi.mock('$lib/server/sse-registry', () => ({ emit: emitMock }));
-vi.mock('$lib/server/push-sender', () => ({ sendPushToUser: sendPushMock }));
-vi.mock('$lib/server/currency', () => ({
+vi.mock('#lib/server/sse-registry.js', () => ({ emit: emitMock }));
+vi.mock('#lib/server/push-sender.js', () => ({ sendPushToUser: sendPushMock }));
+vi.mock('#lib/server/currency.js', () => ({
 	formatAmount: formatAmountMock,
 	currencyFractionDigits: vi.fn(() => 2)
 }));
-vi.mock('$lib/server/balance', () => ({
+vi.mock('#lib/server/balance.js', () => ({
 	getBalance: vi.fn().mockResolvedValue(0)
 }));
-vi.mock('$lib/server/payment-requests', () => ({
+vi.mock('#lib/server/payment-requests.js', () => ({
 	settleOneTimeAccept: settleOneTimeAcceptMock
 }));
-vi.mock('$lib/server/qr', () => ({}));
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/server/qr.js', () => ({}));
+vi.mock('#lib/config.js', () => ({
 	config: { unitCode: 'EUR', qrTtlSeconds: 300, appUrl: 'http://localhost:5173' }
 }));
 vi.mock('@sveltejs/kit', () => ({
@@ -108,10 +108,10 @@ vi.mock('@sveltejs/kit', () => ({
 		throw new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
 	})
 }));
-vi.mock('$lib/server/db', () => ({
+vi.mock('#lib/server/db.js', () => ({
 	db: { select: dbSelectMock, update: dbUpdateMock }
 }));
-vi.mock('$lib/server/schema', () => ({
+vi.mock('#lib/server/schema.js', () => ({
 	paymentRequests: 'paymentRequests',
 	transactions: 'transactions',
 	appUsers: 'appUsers'
@@ -123,7 +123,7 @@ vi.mock('drizzle-orm', () => ({
 
 // Import AFTER mocks are registered
 import { actions, load } from './+page.server';
-import { getBalance } from '$lib/server/balance';
+import { getBalance } from '#lib/server/balance.js';
 
 // ---------------------------------------------------------------------------
 // Shared fixtures
@@ -641,7 +641,7 @@ describe('load — initiator balance direction gating [security]', () => {
 
 	// Pin: an expired QR is never "active", so it must never reach the
 	// initiatorBalance computation at all — regardless of direction. This
-	// also exercises the <= expiry boundary (see $lib/server/qr-expiry):
+	// also exercises the <= expiry boundary (see #lib/server/qr-expiry):
 	// expiresAt exactly equal to "now" counts as expired.
 	describe('Given a direction "send" QR whose expiresAt is in the past (expired)', () => {
 		beforeEach(() => {

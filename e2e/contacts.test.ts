@@ -145,17 +145,17 @@ test.describe('Contacts', () => {
 		await expect(page.getByText('Debtor Filter')).toBeVisible();
 
 		// "Owed to you" (positive filter) — only Creditor Filter
-		await page.getByRole('button', { name: 'Owed to you' }).click();
+		await page.getByRole('button', { name: 'Owed to you', exact: true }).click();
 		await expect(page.getByText('Creditor Filter')).toBeVisible();
 		await expect(page.getByText('Debtor Filter')).not.toBeVisible();
 
 		// "You owe" (negative filter) — only Debtor Filter
-		await page.getByRole('button', { name: 'You owe' }).click();
+		await page.getByRole('button', { name: 'You owe', exact: true }).click();
 		await expect(page.getByText('Debtor Filter')).toBeVisible();
 		await expect(page.getByText('Creditor Filter')).not.toBeVisible();
 
 		// "All" restores both
-		await page.getByRole('button', { name: 'All' }).click();
+		await page.getByRole('button', { name: 'All', exact: true }).click();
 		await expect(page.getByText('Creditor Filter')).toBeVisible();
 		await expect(page.getByText('Debtor Filter')).toBeVisible();
 	});

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // See https://svelte.dev/docs/kit/types#app.d.ts
-/// <reference types="vite-plugin-pwa/client" />
+/// <reference types="@unplugin-pwa/core/vanillajs" />
 
 import type { Session } from 'better-auth';
-import type { auth } from '$lib/server/auth';
+import type { auth } from '#lib/server/auth.js';
 
 declare global {
 	namespace App {

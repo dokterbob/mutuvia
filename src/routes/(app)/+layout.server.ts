@@ -2,7 +2,7 @@
 
 import { redirect } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 
 export const load: LayoutServerLoad = async ({ locals }) => {
 	if (!locals.session) {

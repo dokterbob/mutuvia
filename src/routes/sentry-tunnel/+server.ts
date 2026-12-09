@@ -2,7 +2,7 @@
 //
 // Tunnel Sentry envelopes through the app's own origin to bypass ad-blockers.
 // Only forwards envelopes whose DSN host AND project id match the configured
-// PUBLIC_SENTRY_DSN — see $lib/server/sentry-tunnel.ts's isAllowedEnvelopeDsn
+// PUBLIC_SENTRY_DSN — see #lib/server/sentry-tunnel.ts's isAllowedEnvelopeDsn
 // doc comment for why host alone isn't enough.
 //
 // This endpoint is necessarily unauthenticated (it must work for a crash on
@@ -19,13 +19,17 @@
 // behalf; forwarded envelopes still cost nothing beyond Sentry's own
 // quota/ingestion limits for the configured project.
 
-import { env as publicEnv } from '$env/dynamic/public';
-import { config } from '$lib/config';
-import { dsnProjectId, isAllowedEnvelopeDsn, readBodyWithLimit } from '$lib/server/sentry-tunnel';
+import { PUBLIC_SENTRY_DSN } from '$app/env/public';
+import { config } from '#lib/config.js';
+import {
+	dsnProjectId,
+	isAllowedEnvelopeDsn,
+	readBodyWithLimit
+} from '#lib/server/sentry-tunnel.js';
 import type { RequestHandler } from './$types';
 
 export const POST: RequestHandler = async ({ request, url }) => {
-	const configuredDsnRaw = publicEnv.PUBLIC_SENTRY_DSN;
+	const configuredDsnRaw = PUBLIC_SENTRY_DSN;
 
 	if (!configuredDsnRaw) {
 		return new Response('Not configured', { status: 404 });

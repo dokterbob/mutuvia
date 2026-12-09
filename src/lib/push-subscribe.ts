@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { env } from '$env/dynamic/public';
+import { PUBLIC_VAPID_KEY } from '$app/env/public';
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
 	const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -23,7 +23,7 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
  */
 export async function subscribeToPush(): Promise<boolean> {
 	try {
-		const vapidKey = env.PUBLIC_VAPID_KEY;
+		const vapidKey = PUBLIC_VAPID_KEY;
 		if (!vapidKey) {
 			console.warn('[push] PUBLIC_VAPID_KEY not set — push notifications disabled');
 			return false;

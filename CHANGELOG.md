@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **SvelteKit 3 upgrade** — SvelteKit 3, Vite 8, TypeScript 6 and Vitest 5. SvelteKit's options now live in `vite.config.ts` (`svelte.config.js` is gone), the service worker moved to `src/pwa/service-worker.ts` (type-checked by `bun run check`), and the PWA plugin is `@vite-pwa/sveltekit` 2.
+- **Bun adapter** — `svelte-adapter-bun` is replaced by the official `@sveltejs/adapter-bun`, and its local patch is removed. Closes [#143](https://github.com/dokterbob/mutuvia/issues/143) and [#145](https://github.com/dokterbob/mutuvia/issues/145). `NODE_ENV` is read at runtime; static `.br`/`.gz` precompression is kept.
+- `$lib` imports are now `#lib/...` with explicit file extensions (SvelteKit 3 has no `$lib`).
+- Environment variables are declared in `src/env.ts` and read via `$app/env/*`; a new variable must be declared there or it is `undefined`.
+- Fast shutdown: open SSE streams are closed on SIGTERM/SIGINT, so a deploy no longer waits out `SHUTDOWN_TIMEOUT` for `/api/events`.
+- Three PWA packages (`@vite-pwa/sveltekit`, `@vite-pwa/workbox-build`, `@unplugin-pwa/core`) are patched to polyfill `node:module`'s `findPackageJSON`, which Bun lacks ([oven-sh/bun#23898](https://github.com/oven-sh/bun/issues/23898)). See README → "Patched dependencies".
+
+### Removed
+
+- The `//` path guard in `src/hooks.server.ts` — SvelteKit 3 fixes this upstream; an E2E regression test covers it.
+
+### Fixed
+
+- The navigation loading bar was always visible.
+- Better Auth now fails closed when the client address is undefined, instead of sharing one rate-limit bucket.
+- Home's "Resume" button for a paused QR returned 403: with `Referrer-Policy: no-referrer` browsers send `Origin: null` on a native form POST, which SvelteKit 3's CSRF check rejects. The policy is now `strict-origin`: only the bare origin is sent as Referer, never a path or query, so payment links and OTP destinations don't reach proxy logs.
+
+### Security
+
+- SvelteKit 3 fixes GHSA-pfhg-q3qv-9q6r and GHSA-27mw-82g8-phjj.
+
+### Upgrade notes
+
+- `IDLE_TIMEOUT` is renamed `CONNECTION_IDLE_TIMEOUT` (seconds, max 255); the old name is ignored and the app warns at startup if it is still set. New optional `SHUTDOWN_TIMEOUT` (graceful drain, default 30 s).
+- `@sveltejs/adapter-bun` validates its variables strictly: an `ORIGIN` without a scheme or `XFF_DEPTH=0`/a non-numeric value now fail at startup. `PORT_HEADER` is a header _name_ (e.g. `x-forwarded-port`); a request whose header _value_ is non-numeric, or a `PROTOCOL_HEADER` value other than `http`/`https`, gets a 400 at request time — and only when `ORIGIN` is unset (with `ORIGIN` set, the adapter never derives the origin from request headers).
+- These adapter variables now crash startup when set to an empty value: `ORIGIN`, `XFF_DEPTH`, `CONNECTION_IDLE_TIMEOUT`, `BODY_SIZE_LIMIT`, `SHUTDOWN_TIMEOUT`, `REUSE_PORT`, `IPV6_ONLY` and `DEVELOPMENT`. They abort with `Invalid value for environment variable …` (the old adapter treated an empty `ORIGIN` as unset). Unset them rather than leaving them blank. An empty `ADDRESS_HEADER`, `PROTOCOL_HEADER`, `HOST_HEADER` or `PORT_HEADER` is instead silently treated as unset: behind a proxy the server starts but every visitor shares the proxy's rate-limit bucket (the existing startup warning about a missing `ADDRESS_HEADER` fires for an empty value too).
+- With `ADDRESS_HEADER` set, the app port must be reachable only through the trusted proxy (bind to loopback for a host proxy, private network for a container proxy), or clients can spoof their IP and bypass auth rate limiting. Better Auth routes now also fail closed when the resolved address is not a single IP literal.
+- Health probes must send a `Host` header: the adapter returns 400 without one, even with `ORIGIN` set, so HTTP/1.0 probes without it (e.g. HAProxy's default `httpchk`) fail. The Docker `HEALTHCHECK` (`wget`) is fine.
+- SvelteKit 3's CSRF check also covers bodyless requests: POST/PUT/PATCH/DELETE with no `Content-Type` and a missing or cross-site `Origin` get 403 (e.g. `curl -X POST /api/auth/sign-out` without `Origin`). Browsers are unaffected; scripts and other non-browser clients must send `Origin`.
+- `SENTRY_TUNNEL_MAX_BODY_BYTES` (default 5 MB) is capped by `BODY_SIZE_LIMIT` (default 512K), which applies to every request first.
+- Responses that bypass `handle` (and static files) still carry no security headers; see README → "Known gaps" if you need them set at the reverse proxy.
+
 ## [0.5.0] - 2026-11-19
 
 Security hardening across the app, configurable QR expiry, and a smoother sign-in when you scan a QR before having an account.

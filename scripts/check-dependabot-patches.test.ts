@@ -67,3 +67,27 @@ describe('dependabot bun ignore list vs. package.json patchedDependencies', () =
 		}
 	});
 });
+
+describe('package.json patchedDependencies vs. dependency ranges', () => {
+	test('Given a patched dependency, When checking package.json, then it is pinned to exactly the patched version in dependencies, devDependencies or overrides', () => {
+		// A range (`^2.0.6`) would let a lockfile refresh select an unpatched
+		// version; transitive patched packages are pinned via `overrides`.
+		const pkg = JSON.parse(
+			readFileSync(join(import.meta.dirname, '..', 'package.json'), 'utf-8')
+		) as {
+			patchedDependencies?: Record<string, string>;
+			dependencies?: Record<string, string>;
+			devDependencies?: Record<string, string>;
+			overrides?: Record<string, string>;
+		};
+		const pins = { ...pkg.dependencies, ...pkg.devDependencies, ...pkg.overrides };
+		const entries = Object.keys(pkg.patchedDependencies ?? {});
+		expect(entries.length).toBeGreaterThan(0);
+
+		for (const key of entries) {
+			const name = key.replace(/@[^@]+$/, '');
+			const version = key.slice(name.length + 1);
+			expect(pins[name], `${name} must be pinned to ${version}`).toBe(version);
+		}
+	});
+});

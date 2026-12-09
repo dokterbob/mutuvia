@@ -21,7 +21,7 @@ const { TEST_DB_FILE, preludeCreateMock, preludeCheckMock } = vi.hoisted(() => (
 	preludeCheckMock: vi.fn()
 }));
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: {
 		dbFileName: TEST_DB_FILE,
 		dbProvider: 'sqlite',

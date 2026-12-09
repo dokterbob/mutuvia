@@ -6,11 +6,11 @@ const { getLocaleMock } = vi.hoisted(() => ({
 	getLocaleMock: vi.fn(() => 'en')
 }));
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: { unitCode: 'EUR' }
 }));
 
-vi.mock('$lib/paraglide/runtime.js', () => ({
+vi.mock('#lib/paraglide/runtime.js', () => ({
 	getLocale: getLocaleMock
 }));
 

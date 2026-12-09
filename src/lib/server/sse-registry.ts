@@ -36,7 +36,8 @@
 // that's a no-op) can't leave a stale entry behind or spin the eviction loop
 // forever.
 
-import type { NotificationEvent } from '$lib/notifications';
+import { dev } from '$app/env';
+import type { NotificationEvent } from '#lib/notifications.js';
 
 type Controller = ReadableStreamDefaultController<Uint8Array>;
 
@@ -56,6 +57,107 @@ const byUser = new Map<string, Entry[]>();
 // sessionId -> entries for that session (normally 1, but a session cookie
 // can be open in several tabs at once).
 const bySession = new Map<string, Set<Entry>>();
+
+// Set by closeAll() when shutdown begins. A request that was still awaiting
+// auth when the signal arrived must not register a stream after the sweep —
+// it would hold the adapter's graceful drain open for the full SHUTDOWN_TIMEOUT.
+let draining = false;
+
+/** True once shutdown has begun (closeAll() ran): no new streams may be opened. */
+export function isDraining(): boolean {
+	return draining;
+}
+
+/** Test-only: clears the draining flag set by closeAll(). */
+export function resetDrainingForTests(): void {
+	draining = false;
+}
+
+// @sveltejs/adapter-bun's graceful shutdown (SIGTERM/SIGINT) waits up to
+// SHUTDOWN_TIMEOUT (30 s) for in-flight requests, and an open `/api/events`
+// stream never finishes by itself — a deploy would hit the container's SIGKILL
+// first. So on the same signals we mark the registry draining and close every
+// SSE stream (clients reconnect on their own).
+//
+// Installed from the `init` hook, with a persistent `process.on` listener:
+// - Installing later (on first request, or first stream) leaves windows where
+//   a SIGTERM is missed — e.g. Kit awaits the lazy `route.endpoint()` import
+//   BEFORE calling `handle`, so a stream could register after a missed signal
+//   and hold the drain open.
+// - But adapter-bun installs its own handlers only after `init` finishes
+//   (handler.js awaits `server.init()`; index.js registers its listeners
+//   afterwards). Until then nobody else will stop the process, and our
+//   listener replaces the default termination — so the server would shrug off
+//   a SIGTERM during migrations and go on to start listening.
+//
+// Hence readiness is tracked explicitly. At the end of `init`,
+// `recordStartupListeners()` snapshots the SIGTERM/SIGINT listeners present
+// then (ours, plus any other library's, e.g. Sentry's flush listener). The
+// adapter counts as "ready" for a signal once a listener exists that is
+// neither ours nor in that snapshot:
+// - ready: close the streams and leave the rest to the adapter, which drains
+//   and exits (a second signal force-exits through it);
+// - not ready (startup, migrations, or the gap before the adapter installs
+//   its handlers): close the streams and exit 128 + signo ourselves, which
+//   mirrors default signal termination whatever other listeners exist.
+//   (Re-raising with process.kill would not terminate while any other
+//   listener is present.)
+//
+// The globalThis flag keeps a re-run of `init` from stacking duplicate
+// listeners. Skipped in dev: there is no adapter drain there, and any SIGINT
+// listener would stop the first Ctrl+C from exiting `vite dev`.
+const SHUTDOWN_HANDLERS_KEY = Symbol.for('mutuvia.sseShutdownHandlers');
+const SHUTDOWN_SIGNALS = ['SIGTERM', 'SIGINT'] as const;
+type ShutdownSignal = (typeof SHUTDOWN_SIGNALS)[number];
+const SIGNAL_NUMBERS: Record<ShutdownSignal, number> = { SIGTERM: 15, SIGINT: 2 };
+
+type Listener = (...args: unknown[]) => void;
+
+const shutdownListeners: Record<ShutdownSignal, () => void> = {
+	SIGTERM: () => onShutdownSignal('SIGTERM'),
+	SIGINT: () => onShutdownSignal('SIGINT')
+};
+
+// Listeners present when `init` finished; null while startup is still running.
+let startupListeners: Record<ShutdownSignal, Listener[]> | null = null;
+
+/** Call at the very end of `init`: everything registered so far is not the adapter. */
+export function recordStartupListeners(): void {
+	startupListeners = {
+		SIGTERM: process.listeners('SIGTERM') as Listener[],
+		SIGINT: process.listeners('SIGINT') as Listener[]
+	};
+}
+
+/** Test-only: forgets the startup snapshot (back to "still starting up"). */
+export function resetStartupListenersForTests(): void {
+	startupListeners = null;
+}
+
+function adapterHasTakenOver(signal: ShutdownSignal): boolean {
+	if (!startupListeners) return false;
+	return (process.listeners(signal) as Listener[]).some(
+		(listener) =>
+			listener !== shutdownListeners[signal] && !startupListeners![signal].includes(listener)
+	);
+}
+
+/** The signal listener: closes streams, and exits itself unless the adapter has taken over. */
+export function onShutdownSignal(signal: ShutdownSignal): void {
+	closeAll();
+	if (adapterHasTakenOver(signal)) return;
+	process.exit(128 + SIGNAL_NUMBERS[signal]);
+}
+
+export function ensureShutdownHandlers(): void {
+	if (dev) return;
+	const g = globalThis as Record<symbol, unknown>;
+	if (g[SHUTDOWN_HANDLERS_KEY]) return;
+	g[SHUTDOWN_HANDLERS_KEY] = true;
+	for (const signal of SHUTDOWN_SIGNALS) {
+		process.on(signal, shutdownListeners[signal]);
+	}
+}
 
 const encoder = new TextEncoder();
 
@@ -110,13 +212,17 @@ function closeEntry(entry: Entry, evicted: boolean): void {
  * timer, mark itself closed) — called once the registry has already
  * removed the entry and closed the controller, so it's safe for `dispose`
  * to also unregister/close redundantly (both are idempotent).
+ *
+ * Returns `false` (registering nothing) once shutdown has begun — see
+ * `isDraining()`.
  */
 export function register(
 	userId: string,
 	sessionId: string,
 	controller: Controller,
 	dispose: () => void = () => {}
-): void {
+): boolean {
+	if (draining) return false;
 	let userEntries = byUser.get(userId);
 	if (!userEntries) {
 		userEntries = [];
@@ -136,6 +242,7 @@ export function register(
 		bySession.set(sessionId, sessionEntries);
 	}
 	sessionEntries.add(entry);
+	return true;
 }
 
 /**
@@ -165,6 +272,26 @@ export function closeSession(sessionId: string): void {
 	for (const entry of Array.from(entries)) {
 		closeEntry(entry, false);
 	}
+}
+
+/**
+ * Marks the registry as draining (so no stream registers afterwards), then
+ * closes every registered connection and empties the registry (no `evicted`
+ * signal, so clients auto-reconnect). Used on SIGTERM/SIGINT: the adapter's
+ * graceful shutdown waits for in-flight requests, and an open event stream
+ * never finishes on its own, so without this a stop takes the full
+ * SHUTDOWN_TIMEOUT. Each entry's `dispose` clears its keepalive timer.
+ * Controllers that are already closed are tolerated.
+ */
+export function closeAll(): void {
+	draining = true;
+	for (const entries of Array.from(byUser.values())) {
+		for (const entry of Array.from(entries)) {
+			closeEntry(entry, false);
+		}
+	}
+	byUser.clear();
+	bySession.clear();
 }
 
 /**

@@ -17,10 +17,9 @@ FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a4203
 WORKDIR /app
 
 # Belt-and-suspenders: Vite's own "build" command already treats itself as
-# production internally, and the svelte-adapter-bun patch (see
-# patches/svelte-adapter-bun@*.patch) makes the final server bundle respect
-# whatever NODE_ENV actually is at build time instead of ignoring it. Setting
-# it explicitly here means that's never left to implicit bundler behaviour.
+# production internally; @sveltejs/adapter-bun builds the server with Vite.
+# Setting NODE_ENV explicitly here means it's never left to implicit bundler
+# behaviour.
 ENV NODE_ENV=production
 
 # Build tools required to compile better-sqlite3 (devDep used by drizzle-kit).
@@ -35,7 +34,7 @@ COPY patches/ patches/
 RUN bun install --frozen-lockfile
 
 # Copy source and build.
-# svelte-adapter-bun uses rolldown to bundle the server into build/. The
+# @sveltejs/adapter-bun (via Vite 8/rolldown) bundles the server into build/. The
 # server bundle gets its own *.map files (build/server/**/*.map) but nothing
 # in this repo currently uploads them to Sentry (see README's "Security
 # headers / Sentry" section) — CI's SENTRY_AUTH_TOKEN wiring (ci.yml) was
@@ -114,7 +113,7 @@ COPY --from=builder --chown=bun:bun /app/src/lib/server/db-url.ts ./src/lib/serv
 ENV DB_PROVIDER=sqlite
 ENV DB_FILE_NAME=/data/sqlite.db
 
-# svelte-adapter-bun reads PORT (default 3000)
+# @sveltejs/adapter-bun reads PORT (default 3000)
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

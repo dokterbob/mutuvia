@@ -3,12 +3,12 @@
 // Route-level regression tests for the amount-validation fix: `createQr`
 // used to parse the submitted amount with `parseFloat`, which accepted
 // exponential notation, "Infinity", and unbounded values. It now delegates
-// to the shared `parseAmount()` (unit-tested in `$lib/server/amount.test.ts`)
+// to the shared `parseAmount()` (unit-tested in `#lib/server/amount.test.ts`)
 // — these tests only check that the route wires it up and rejects cleanly,
 // not every parsing edge case again.
 //
-// `$lib/server/amount` and `$lib/config` are deliberately NOT mocked away
-// from each other: parseAmount's own import of `$lib/config` picks up the
+// `#lib/server/amount` and `#lib/config` are deliberately NOT mocked away
+// from each other: parseAmount's own import of `#lib/config` picks up the
 // same mocked `config.maxTransactionAmount` below, so this exercises the
 // real parser end to end.
 
@@ -20,16 +20,16 @@ const { dbInsertMock, insertValuesFn } = vi.hoisted(() => {
 	return { dbInsertMock, insertValuesFn };
 });
 
-vi.mock('$lib/server/db', () => ({ db: { insert: dbInsertMock, update: vi.fn() } }));
-vi.mock('$lib/server/schema', () => ({ appUsers: {}, paymentRequests: {} }));
+vi.mock('#lib/server/db.js', () => ({ db: { insert: dbInsertMock, update: vi.fn() } }));
+vi.mock('#lib/server/schema.js', () => ({ appUsers: {}, paymentRequests: {} }));
 vi.mock('drizzle-orm', () => ({
 	eq: vi.fn((a: unknown, b: unknown) => ({ eq: [a, b] })),
 	and: vi.fn((...args: unknown[]) => ({ and: args }))
 }));
-vi.mock('$lib/server/qr', () => ({
+vi.mock('#lib/server/qr.js', () => ({
 	buildPaymentRequestUrl: vi.fn((id: string) => `https://example.test/send/${id}`)
 }));
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: {
 		qrTtlSeconds: 300,
 		reusableQrTtlSeconds: null,
@@ -38,13 +38,13 @@ vi.mock('$lib/config', () => ({
 		appName: 'Mutuvia'
 	}
 }));
-vi.mock('$lib/server/currency', () => ({
+vi.mock('#lib/server/currency.js', () => ({
 	currencyFractionDigits: vi.fn(() => 2)
 }));
-vi.mock('$lib/server/payment-requests', () => ({
+vi.mock('#lib/server/payment-requests.js', () => ({
 	getPendingItemById: vi.fn().mockResolvedValue(null)
 }));
-vi.mock('$lib/server/share-text', () => ({ shareText: vi.fn(() => 'share text') }));
+vi.mock('#lib/server/share-text.js', () => ({ shareText: vi.fn(() => 'share text') }));
 vi.mock('@sveltejs/kit', () => ({
 	redirect: vi.fn(),
 	fail: vi.fn((status: number, data: unknown) => ({ status, ...(data as object) }))

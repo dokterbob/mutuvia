@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
+ * True when `goto()` rejected because the path doesn't resolve to a route in
+ * the app (SvelteKit 3's `navigation_route_missing`). Dev builds throw a full
+ * diagnostic whose text starts with the code; production builds throw only
+ * `https://svelte.dev/e/kit/navigation_route_missing`. Both contain the code.
+ * Cancelled/aborted navigations reject with other messages
+ * ('navigation cancelled' / 'navigation aborted') and are not route misses.
+ */
+export function isRouteMissingError(err: unknown): boolean {
+	return err instanceof Error && err.message.includes('navigation_route_missing');
+}
+
+/**
  * Validates a QR scan result and returns the app-relative pathname to navigate to,
  * or null if the scanned data is not a recognised payment URL.
  *

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Tests for SSE-driven invalidateAll() reactivity on the home page.
-// The home page registers handlers via sseManager.on() that call invalidateAll()
+// Tests for SSE-driven refreshAll() reactivity on the home page.
+// The home page registers handlers via sseManager.on() that call refreshAll()
 // when qr_completed or qr_declined events fire, keeping balance and transactions current.
 
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { render, cleanup } from '@testing-library/svelte';
-import type { NotificationHandlers } from '$lib/notifications';
+import type { NotificationHandlers } from '#lib/notifications.js';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -14,27 +14,27 @@ import type { NotificationHandlers } from '$lib/notifications';
 const cleanupSpy = vi.fn();
 const onSpy = vi.fn<(handlers: NotificationHandlers) => () => void>().mockReturnValue(cleanupSpy);
 
-vi.mock('$lib/sse-client', () => ({
+vi.mock('#lib/sse-client.js', () => ({
 	sseManager: { on: (...args: unknown[]) => onSpy(...(args as [NotificationHandlers])) }
 }));
 
 vi.mock('$app/navigation', () => ({
 	goto: vi.fn(),
-	invalidateAll: vi.fn()
+	refreshAll: vi.fn()
 }));
 
 vi.mock('$app/forms', () => ({
 	enhance: vi.fn().mockReturnValue({ destroy: vi.fn() })
 }));
 
-vi.mock('$app/environment', () => ({ browser: false }));
+vi.mock('$app/env', () => ({ browser: false }));
 
 const { toastSuccess } = vi.hoisted(() => ({ toastSuccess: vi.fn() }));
 vi.mock('svelte-sonner', () => ({ toast: { success: toastSuccess } }));
 
-vi.mock('$lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
+vi.mock('#lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
 	home_greeting_morning: ({ name }: { name: string }) => `Good morning, ${name}`,
 	home_greeting_afternoon: ({ name }: { name: string }) => `Good afternoon, ${name}`,
 	home_greeting_evening: ({ name }: { name: string }) => `Good evening, ${name}`,
@@ -74,14 +74,14 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 	time_days_ago: ({ count }: { count: string }) => `${count}d ago`
 }));
 
-vi.mock('$lib/format-time', () => ({
+vi.mock('#lib/format-time.js', () => ({
 	formatTimeRemaining: (seconds: number) => `in ${Math.round(seconds / 86400)} days`,
 	remainingSeconds: (_expiresAt: Date | string) => 86400
 }));
 
 // Svelte 5 no-op components: inline functions so hoisted vi.mock() factories can use them.
-vi.mock('$lib/components/ui/card', () => ({ Card: () => {} }));
-vi.mock('$lib/components/ui/nav-menu', () => ({ NavMenu: () => {} }));
+vi.mock('#lib/components/ui/card/index.js', () => ({ Card: () => {} }));
+vi.mock('#lib/components/ui/nav-menu/index.js', () => ({ NavMenu: () => {} }));
 vi.mock('@lucide/svelte/icons/arrow-up', () => ({ default: () => {} }));
 vi.mock('@lucide/svelte/icons/arrow-down', () => ({ default: () => {} }));
 vi.mock('@lucide/svelte/icons/scan-line', () => ({ default: () => {} }));
@@ -105,7 +105,7 @@ const mockData = {
 // Tests
 // ---------------------------------------------------------------------------
 
-describe('home page – SSE-driven invalidateAll()', () => {
+describe('home page – SSE-driven refreshAll()', () => {
 	beforeEach(() => {
 		onSpy.mockClear();
 		cleanupSpy.mockClear();
@@ -121,8 +121,8 @@ describe('home page – SSE-driven invalidateAll()', () => {
 		expect(typeof handlers.onQrDeclined).toBe('function');
 	});
 
-	it('calls invalidateAll when qr_completed fires', async () => {
-		const { invalidateAll } = await import('$app/navigation');
+	it('calls refreshAll when qr_completed fires', async () => {
+		const { refreshAll } = await import('$app/navigation');
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		render(HomePage, { props: { data: mockData as any } });
 
@@ -135,18 +135,18 @@ describe('home page – SSE-driven invalidateAll()', () => {
 			formattedAmount: '€10.00'
 		});
 
-		expect(invalidateAll).toHaveBeenCalled();
+		expect(refreshAll).toHaveBeenCalled();
 	});
 
-	it('calls invalidateAll when qr_declined fires', async () => {
-		const { invalidateAll } = await import('$app/navigation');
+	it('calls refreshAll when qr_declined fires', async () => {
+		const { refreshAll } = await import('$app/navigation');
 		// eslint-disable-next-line @typescript-eslint/no-explicit-any
 		render(HomePage, { props: { data: mockData as any } });
 
 		const handlers = onSpy.mock.calls[0][0];
 		handlers.onQrDeclined!({ type: 'qr_declined', id: 'evt-2', qrId: 'qr-1' });
 
-		expect(invalidateAll).toHaveBeenCalled();
+		expect(refreshAll).toHaveBeenCalled();
 	});
 
 	it('cleans up SSE handler on unmount', () => {

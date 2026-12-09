@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
-import { db } from '$lib/server/db';
-import { user } from '$lib/server/schema';
+import { db } from '#lib/server/db.js';
+import { user } from '#lib/server/schema.js';
 import type { RequestHandler } from './$types';
 
 // This is a public, unauthenticated endpoint (polled by the Docker healthcheck

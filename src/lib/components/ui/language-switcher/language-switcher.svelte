@@ -1,9 +1,9 @@
 <script lang="ts">
 	import GlobeIcon from '@lucide/svelte/icons/globe';
-	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
-	import { buttonVariants } from '$lib/components/ui/button';
-	import { cn } from '$lib/utils.js';
-	import type { LanguageSwitcherProps } from '$lib/components/ui/language-switcher/types';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import { buttonVariants } from '#lib/components/ui/button/index.js';
+	import { cn } from '#lib/utils.js';
+	import type { LanguageSwitcherProps } from '#lib/components/ui/language-switcher/types.js';
 
 	let {
 		languages = [],

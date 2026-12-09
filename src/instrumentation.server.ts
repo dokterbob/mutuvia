@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import * as Sentry from '@sentry/bun';
-import { parseSentryTracesSampleRate } from '$lib/sentry-config';
-import { safeScrubSentryEvent, type ScrubbableSentryEvent } from '$lib/sentry-scrub';
+import { parseSentryTracesSampleRate } from '#lib/sentry-config.js';
+import { SENTRY_DATA_COLLECTION } from '#lib/sentry-data-collection.js';
+import { safeScrubSentryEvent, type ScrubbableSentryEvent } from '#lib/sentry-scrub.js';
 
 const dsn = process.env.PUBLIC_SENTRY_DSN;
 
-// Reads `process.env` directly rather than `$lib/config`/`$env/dynamic/*`,
-// matching the existing PUBLIC_SENTRY_DSN line above: this file runs via
-// SvelteKit's `experimental.instrumentation.server` hook, earlier than
-// SvelteKit's own env modules are guaranteed to be ready — see
-// svelte.config.js's comment on that option.
+// Reads `process.env` directly rather than `#lib/config`/`$app/env/*`,
+// matching the PUBLIC_SENTRY_DSN line above. SvelteKit loads this file
+// automatically as its server instrumentation module, and it must not depend
+// on Kit's module graph: `$app/env/*` and `#lib/config` pull in SvelteKit's
+// generated modules and the rest of the app. Kit keeps instrumentation free of
+// application modules on purpose (see the `external: ['@opentelemetry/api']`
+// comment in @sveltejs/kit's vite plugin).
 if (dsn) {
 	Sentry.init({
 		dsn,
@@ -32,9 +35,15 @@ if (dsn) {
 		// any other code path (a future SDK change, a manually attached
 		// extra) ever populates them.
 		integrations: [
-			Sentry.requestDataIntegration({ include: { cookies: false, data: false, ip: false } })
+			Sentry.requestDataIntegration({
+				include: { cookies: false, data: false, ip: false, headers: false }
+			})
 		],
-		// Shared parser/default with src/hooks.client.ts and $lib/config's
+		// Header/cookie span attributes follow `dataCollection`, not
+		// requestDataIntegration's `include`; a partial object would widen the
+		// defaults, so the whole policy lives in one file — see it for details.
+		dataCollection: SENTRY_DATA_COLLECTION,
+		// Shared parser/default with src/hooks.client.ts and #lib/config's
 		// sentryTracesSampleRate (used there only for the boot-time
 		// validateConfig() check) — see src/lib/sentry-config.ts.
 		tracesSampleRate: parseSentryTracesSampleRate(process.env.PUBLIC_SENTRY_TRACES_SAMPLE_RATE),

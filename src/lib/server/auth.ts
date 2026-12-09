@@ -7,9 +7,9 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { parsePhoneNumberFromString } from 'libphonenumber-js';
 import Prelude from '@prelude.so/sdk';
 import { db } from './db';
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 import { sendOtpEmail } from './mailer';
-import { makePlaceholderEmail, isPlaceholderEmail } from '$lib/placeholder-email';
+import { makePlaceholderEmail, isPlaceholderEmail } from '#lib/placeholder-email.js';
 import { closeSession } from './sse-registry';
 import { maskPhone } from './phone-mask';
 import { checkAndRecordOtpSend, checkOtpSend } from './otp-throttle';
@@ -277,8 +277,8 @@ export const auth = betterAuth({
 	// each request instead (see getBaseURL in better-auth/dist/utils/url.mjs),
 	// which is what correctly happened before `trustedOrigins` below existed.
 	// Cookie security is driven explicitly instead (next line) rather than
-	// through baseURL or Better Auth's own `isProduction`, which is baked at
-	// build time and unreliable — see patches/svelte-adapter-bun@*.patch.
+	// through baseURL or Better Auth's own `isProduction`, which can be baked
+	// at build time by the bundler and is unreliable.
 	advanced: {
 		useSecureCookies: config.appUrl.startsWith('https://'),
 		ipAddress: {

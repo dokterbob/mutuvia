@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { LanguageSwitcher } from '$lib/components/ui/language-switcher';
-	import * as m from '$lib/paraglide/messages.js';
-	import { getLocale, setLocale, locales, isLocale } from '$lib/paraglide/runtime.js';
+	import { LanguageSwitcher } from '#lib/components/ui/language-switcher/index.js';
+	import * as m from '#lib/paraglide/messages.js';
+	import { getLocale, setLocale, locales, isLocale } from '#lib/paraglide/runtime.js';
 
 	let { children } = $props();
 

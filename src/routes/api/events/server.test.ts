@@ -15,11 +15,11 @@ const { selectLimitFn, dbSelectMock } = vi.hoisted(() => {
 	return { selectLimitFn, dbSelectMock };
 });
 
-vi.mock('$lib/server/db', () => ({
+vi.mock('#lib/server/db.js', () => ({
 	db: { select: dbSelectMock }
 }));
 
-vi.mock('$lib/server/schema', () => ({
+vi.mock('#lib/server/schema.js', () => ({
 	session: { id: 'session.id', expiresAt: 'session.expiresAt' }
 }));
 
@@ -27,9 +27,11 @@ vi.mock('drizzle-orm', () => ({
 	eq: vi.fn((a: unknown, b: unknown) => `${String(a)}=${String(b)}`)
 }));
 
+vi.mock('$app/env', () => ({ dev: true }));
+
 import { GET } from './+server';
-import { emit, closeSession } from '$lib/server/sse-registry';
-import type { QrCompletedEvent, QrDeclinedEvent } from '$lib/notifications';
+import { emit, closeSession, closeAll, resetDrainingForTests } from '#lib/server/sse-registry.js';
+import type { QrCompletedEvent, QrDeclinedEvent } from '#lib/notifications.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -96,6 +98,38 @@ describe('GET /api/events', () => {
 	// -------------------------------------------------------------------------
 	// 1. Unauthenticated
 	// -------------------------------------------------------------------------
+
+	describe('given shutdown began while the request was still authenticating', () => {
+		afterEach(() => resetDrainingForTests());
+
+		it('returns 503 with Retry-After and starts no keepalive timer', () => {
+			// Given — closeAll() ran (SIGTERM) before this handler was reached
+			closeAll();
+			const timersBefore = vi.getTimerCount();
+
+			// When
+			const response = GET(makeEvent({ id: nextUserId() })) as Response;
+
+			// Then
+			expect(response.status).toBe(503);
+			expect(response.headers.get('Retry-After')).toBe('5');
+			expect(response.body).toBeNull();
+			expect(vi.getTimerCount()).toBe(timersBefore);
+		});
+	});
+
+	describe('given shutdown began on an instance that never had a stream', () => {
+		afterEach(() => resetDrainingForTests());
+
+		it('closeAll() on an empty registry still makes the next request get 503 and no stream', () => {
+			closeAll();
+
+			const response = GET(makeEvent({ id: nextUserId() })) as Response;
+
+			expect(response.status).toBe(503);
+			expect(response.body).toBeNull();
+		});
+	});
 
 	describe('given no authenticated user', () => {
 		it('returns 401', () => {

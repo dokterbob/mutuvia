@@ -2,7 +2,7 @@
  * Test-side Better Auth instance.
  *
  * Playwright tests run in a separate Node.js process from the SvelteKit
- * server, so we cannot import from $lib or use bun:sqlite here. Instead we
+ * server, so we cannot import from #lib or use bun:sqlite here. Instead we
  * use better-sqlite3 (already a devDependency) and drizzle-orm/better-sqlite3
  * to connect to the shared test.db file. DB operations (createUser, saveUser,
  * deleteUser, getCookies) work cross-process because they target the same

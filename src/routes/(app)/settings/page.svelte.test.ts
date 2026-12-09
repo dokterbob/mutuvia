@@ -9,10 +9,10 @@ import { vi, describe, test, expect, beforeEach } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
 import SettingsPage from './+page.svelte';
 
-vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidateAll: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), refreshAll: vi.fn() }));
 vi.mock('$app/forms', () => ({ enhance: vi.fn().mockReturnValue({ destroy: vi.fn() }) }));
 
-vi.mock('$lib/auth-client', () => ({
+vi.mock('#lib/auth-client.js', () => ({
 	authClient: {
 		emailOtp: {
 			requestEmailChange: vi.fn(),
@@ -27,21 +27,21 @@ vi.mock('$lib/auth-client', () => ({
 
 // Same mock pattern as onboarding/phone/page.svelte.test.ts — bypasses the
 // real svelte-tel-input so the phone row always has a valid, bindable value.
-vi.mock('$lib/components/ui/phone-input', async () => {
+vi.mock('#lib/components/ui/phone-input/index.js', async () => {
 	const { default: PhoneInputMock } =
 		await import('../../onboarding/phone/__mocks__/PhoneInputMock.svelte');
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	return { PhoneInput: PhoneInputMock as any };
 });
 
-vi.mock('$lib/paraglide/runtime.js', () => ({
+vi.mock('#lib/paraglide/runtime.js', () => ({
 	getLocale: () => 'en',
 	setLocale: vi.fn(),
 	locales: ['en'],
 	isLocale: () => true
 }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
 	locale_name: () => 'English',
 	settings_title: () => 'Settings',
 	settings_display_name: () => 'Display name',
@@ -87,7 +87,7 @@ describe('settings page — verify error localization', () => {
 	});
 
 	test('Given a 429 on email OTP verification, when it fails, then the localized message is shown — not the raw server text', async () => {
-		const { authClient } = await import('$lib/auth-client');
+		const { authClient } = await import('#lib/auth-client.js');
 		vi.mocked(authClient.emailOtp.requestEmailChange).mockResolvedValue({ error: null } as never);
 		vi.mocked(authClient.emailOtp.changeEmail).mockResolvedValue({
 			error: { status: 429, message: 'Too many requests. Please try again later.' }
@@ -123,7 +123,7 @@ describe('settings page — verify error localization', () => {
 	});
 
 	test('Given a 429 on phone OTP verification, when it fails, then the localized message is shown — not the raw server text', async () => {
-		const { authClient } = await import('$lib/auth-client');
+		const { authClient } = await import('#lib/auth-client.js');
 		vi.mocked(authClient.phoneNumber.sendOtp).mockResolvedValue({ error: null } as never);
 		vi.mocked(authClient.phoneNumber.verify).mockResolvedValue({
 			error: { status: 429, message: 'Too many requests. Please try again later.' }

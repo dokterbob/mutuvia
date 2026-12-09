@@ -3,16 +3,14 @@
 // Post-build guard, run as part of `bun run build`: fails the build if the
 // server bundle contains Better Auth's single-slot AsyncLocalStorage polyfill.
 //
-// Why: svelte-adapter-bun@1.0.1 re-bundles the server with rolldown, and
-// without `platform: "node"` rolldown defaults to the browser platform. That
-// resolves @better-auth/core's `./async_hooks` export through its `browser`
-// condition to `async_hooks/pure.index.mjs` — a polyfill holding ONE global
-// "current request" slot. Concurrent requests then overwrite each other's
-// request state and fail with HTTP 500 ("No request state found … within a
-// runWithRequestState callback"). `patches/svelte-adapter-bun@1.0.1.patch`
-// adds `platform: "node"`; Bun only applies a patch to that exact version, so
-// a version bump would silently drop it. This check catches that. See
-// README → "Deployment" → "Bun adapter patch".
+// Why: if the server is bundled for the browser platform, @better-auth/core's
+// `./async_hooks` export resolves through its `browser` condition to
+// `async_hooks/pure.index.mjs` — a polyfill holding ONE global "current
+// request" slot. Concurrent requests then overwrite each other's request
+// state and fail with HTTP 500 ("No request state found … within a
+// runWithRequestState callback"). This check fails the build if that
+// browser polyfill ever ends up in the server output (e.g. after a
+// bundler, adapter, or Better Auth change).
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -43,8 +41,8 @@ if (import.meta.main) {
 				`✗ ${dir} bundles Better Auth's browser AsyncLocalStorage polyfill (${POLYFILL_MARKER}) in:`,
 				...hits.map((h) => `    ${h}`),
 				'  Concurrent requests would share one request-state slot and fail with HTTP 500.',
-				'  Is patches/svelte-adapter-bun@<version>.patch (platform: "node") still applied to the',
-				'  installed svelte-adapter-bun version? See README → "Deployment" → "Bun adapter patch".'
+				'  The server must be bundled for a Node/Bun platform, not the browser, so that',
+				'  @better-auth/core resolves its real node:async_hooks AsyncLocalStorage.'
 			].join('\n')
 		);
 		process.exit(1);

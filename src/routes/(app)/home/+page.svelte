@@ -1,18 +1,18 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
-	import { goto, invalidateAll } from '$app/navigation';
-	import { sseManager } from '$lib/sse-client';
-	import { Card } from '$lib/components/ui/card';
+	import * as m from '#lib/paraglide/messages.js';
+	import { goto, refreshAll } from '$app/navigation';
+	import { sseManager } from '#lib/sse-client.js';
+	import { Card } from '#lib/components/ui/card/index.js';
 	import ArrowUpIcon from '@lucide/svelte/icons/arrow-up';
 	import ArrowDownIcon from '@lucide/svelte/icons/arrow-down';
 	import ScanLineIcon from '@lucide/svelte/icons/scan-line';
 	import ChevronRightIcon from '@lucide/svelte/icons/chevron-right';
-	import { NavMenu } from '$lib/components/ui/nav-menu';
+	import { NavMenu } from '#lib/components/ui/nav-menu/index.js';
 
-	import { browser } from '$app/environment';
-	import { getLocale } from '$lib/paraglide/runtime.js';
-	import { formatTimeRemaining, remainingSeconds } from '$lib/format-time';
-	import { now } from '$lib/now.svelte';
+	import { browser } from '$app/env';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { formatTimeRemaining, remainingSeconds } from '#lib/format-time.js';
+	import { now } from '#lib/now.svelte.js';
 	import { toast } from 'svelte-sonner';
 
 	let { data } = $props();
@@ -45,13 +45,13 @@
 	$effect(() => {
 		return sseManager.on({
 			onQrCompleted: () => {
-				invalidateAll();
+				refreshAll();
 			},
 			onQrDeclined: () => {
-				invalidateAll();
+				refreshAll();
 			},
 			onReusablePayment: () => {
-				invalidateAll();
+				refreshAll();
 			}
 		});
 	});

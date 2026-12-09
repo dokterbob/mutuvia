@@ -3,7 +3,7 @@
 // Delegates to the per-provider throttle implementation selected by
 // `config.dbProvider`, mirroring settlement.ts.
 
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 import type { ThrottleResult } from './otp-throttle-types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

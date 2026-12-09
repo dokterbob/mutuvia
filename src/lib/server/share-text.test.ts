@@ -4,7 +4,7 @@
 
 import { describe, it, expect, vi } from 'vitest';
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
 	qr_share_text: vi.fn(
 		(params: { amount: string; appName: string }, opts?: { locale?: string }) =>
 			`[${opts?.locale ?? 'current'}] ${params.amount} of credit through ${params.appName}.`
@@ -15,12 +15,12 @@ vi.mock('$lib/paraglide/messages.js', () => ({
 	)
 }));
 
-vi.mock('$lib/paraglide/runtime.js', () => ({
+vi.mock('#lib/paraglide/runtime.js', () => ({
 	baseLocale: 'en',
 	getLocale: vi.fn(() => 'de') // user is in German locale
 }));
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: { appName: 'Mutuvia', unitCode: 'EUR' }
 }));
 
@@ -32,7 +32,7 @@ vi.mock('./currency', () => ({
 }));
 
 import { shareText } from './share-text';
-import * as m from '$lib/paraglide/messages.js';
+import * as m from '#lib/paraglide/messages.js';
 import { formatAmount } from './currency';
 
 describe('shareText', () => {

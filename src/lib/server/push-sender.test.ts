@@ -19,18 +19,18 @@ const { selectWhereFn, dbSelectMock, deleteWhereFn, dbDeleteMock, sendNotificati
 		return { selectWhereFn, dbSelectMock, deleteWhereFn, dbDeleteMock, sendNotificationMock };
 	});
 
-vi.mock('$lib/server/db', () => ({
+vi.mock('#lib/server/db.js', () => ({
 	db: { select: dbSelectMock, delete: dbDeleteMock }
 }));
 
-vi.mock('$lib/server/schema', () => ({
+vi.mock('#lib/server/schema.js', () => ({
 	pushSubscriptions: {
 		userId: 'pushSubscriptions.userId',
 		endpoint: 'pushSubscriptions.endpoint'
 	}
 }));
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: {
 		vapidSubject: 'mailto:admin@example.com',
 		vapidPublicKey: 'pub',
@@ -49,7 +49,7 @@ vi.mock('drizzle-orm', () => ({
 }));
 
 import { sendPushToUser } from './push-sender';
-import type { BalanceChangedEvent } from '$lib/notifications';
+import type { BalanceChangedEvent } from '#lib/notifications.js';
 
 const event: BalanceChangedEvent = {
 	type: 'balance_changed',

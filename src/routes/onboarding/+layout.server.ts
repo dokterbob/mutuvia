@@ -2,7 +2,7 @@
 
 import { redirect } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
-import { consumeQrReturnTo } from '$lib/server/qr-return';
+import { consumeQrReturnTo } from '#lib/server/qr-return.js';
 
 export const load: LayoutServerLoad = async ({ locals, cookies, url }) => {
 	if (locals.session && locals.appUser) {

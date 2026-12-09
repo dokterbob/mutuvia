@@ -20,11 +20,11 @@ const { selectLimitFn, dbSelectMock, consoleErrorSpy } = vi.hoisted(() => {
 	};
 });
 
-vi.mock('$lib/server/db', () => ({
+vi.mock('#lib/server/db.js', () => ({
 	db: { select: dbSelectMock }
 }));
 
-vi.mock('$lib/server/schema', () => ({
+vi.mock('#lib/server/schema.js', () => ({
 	user: 'user'
 }));
 

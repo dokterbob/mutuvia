@@ -10,7 +10,7 @@ const { mockConfig } = vi.hoisted(() => ({
 	}
 }));
 
-vi.mock('$lib/config', () => ({ config: mockConfig }));
+vi.mock('#lib/config.js', () => ({ config: mockConfig }));
 
 import { isExpired, getExpiryOptions, resolveExpiryPreset } from './qr-expiry';
 

@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-/// <reference types="@sveltejs/kit" />
-/// <reference no-default-lib="true"/>
-/// <reference lib="esnext" />
-/// <reference lib="webworker" />
-
-import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from 'workbox-precaching';
-import { routeNotificationEvent } from './lib/sw-router';
-import type { SwContext } from './lib/sw-router';
-import type { NotificationEvent } from './lib/notifications';
+import {
+	cleanupOutdatedCaches,
+	matchPrecache,
+	precacheAndRoute
+} from '@vite-pwa/workbox-swkit/precaching';
+import { routeNotificationEvent } from '../lib/sw-router';
+import type { SwContext } from '../lib/sw-router';
+import type { NotificationEvent } from '../lib/notifications';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -53,7 +52,7 @@ self.addEventListener('push', (event: PushEvent) => {
 	event.waitUntil(routeNotificationEvent(self as unknown as SwContext, notification));
 });
 
-self.addEventListener('notificationclick', (event: NotificationClickEvent) => {
+self.addEventListener('notificationclick', (event) => {
 	event.notification.close();
 	event.waitUntil(
 		self.clients.matchAll({ type: 'window', includeUncontrolled: false }).then((clients) => {

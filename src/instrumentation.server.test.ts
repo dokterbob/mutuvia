@@ -33,17 +33,20 @@ describe('instrumentation.server.ts', () => {
 		expect(initMock).not.toHaveBeenCalled();
 	});
 
-	test('given a PUBLIC_SENTRY_DSN, configures requestDataIntegration with cookies/data/ip disabled', async () => {
+	test('given a PUBLIC_SENTRY_DSN, configures requestDataIntegration with cookies/data/ip/headers disabled', async () => {
 		process.env.PUBLIC_SENTRY_DSN = 'https://abc@o123.ingest.sentry.io/123';
 		await import('./instrumentation.server');
 
 		expect(requestDataIntegrationMock).toHaveBeenCalledWith({
-			include: { cookies: false, data: false, ip: false }
+			include: { cookies: false, data: false, ip: false, headers: false }
 		});
 		expect(initMock).toHaveBeenCalledOnce();
 		const initOptions = initMock.mock.calls[0][0];
 		expect(initOptions.integrations).toEqual([
-			{ name: 'RequestData', options: { include: { cookies: false, data: false, ip: false } } }
+			{
+				name: 'RequestData',
+				options: { include: { cookies: false, data: false, ip: false, headers: false } }
+			}
 		]);
 		expect(typeof initOptions.beforeSend).toBe('function');
 		expect(typeof initOptions.beforeSendTransaction).toBe('function');

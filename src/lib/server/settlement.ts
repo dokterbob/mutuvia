@@ -5,7 +5,7 @@
 // or `./db.pg.ts`. Only the selected module is ever imported, so the other
 // provider's driver is never touched.
 
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 import type { SettleResult } from './settlement-types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

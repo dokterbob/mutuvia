@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { db } from '$lib/server/db';
-import { paymentRequests } from '$lib/server/schema';
-import { formatAmount } from '$lib/server/currency';
+import { db } from '#lib/server/db.js';
+import { paymentRequests } from '#lib/server/schema.js';
+import { formatAmount } from '#lib/server/currency.js';
 import { eq, and, desc, gt, isNull, or, inArray } from 'drizzle-orm';
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 import { isExpired } from './qr-expiry';
 
 export { settleOneTimeAccept, settleReusable } from './settlement';

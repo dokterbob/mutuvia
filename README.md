@@ -10,6 +10,9 @@ A minimal mutual credit app for small communities. Members send and receive cred
 
 ## Quick Start
 
+Requires [Bun](https://bun.sh) 1.4+ (`@sveltejs/adapter-bun` refuses to start on older versions;
+`bun install` does not enforce `engines`).
+
 ```bash
 # Install dependencies (also installs the pre-commit format hook)
 bun install
@@ -107,9 +110,9 @@ docker compose --profile postgres up -d
 
 ### Environment variables
 
-`APP_URL` only controls what the **app** builds (QR links, cookie security, trusted origins) — it does not change how the underlying server sees incoming requests. Auth routes (`/api/auth/*`) match on request path regardless of host, so they work the same whether you access the app via `APP_URL`'s domain, a LAN IP, or `localhost:<port>` directly. If you put a reverse proxy in front that terminates TLS, set `ORIGIN` (and/or `PROTOCOL_HEADER`/`HOST_HEADER`, read by `svelte-adapter-bun`) so the app knows the real public origin for anything that does depend on it — this affects `svelte-adapter-bun`'s own request handling, separate from `APP_URL`. The mismatch cuts both ways: an https `APP_URL` makes session cookies always `Secure`, so if browsers actually reach this server over plain http (TLS termination missing or misconfigured in front of it), the browser silently drops the cookie and sign-in loops forever with no error. See "Reverse proxy, TLS and NODE_ENV" below for the fuller walkthrough.
+`APP_URL` only controls what the **app** builds (QR links, cookie security, trusted origins) — it does not change how the underlying server sees incoming requests. Auth routes (`/api/auth/*`) match on request path regardless of host, so they work the same whether you access the app via `APP_URL`'s domain, a LAN IP, or `localhost:<port>` directly. If you put a reverse proxy in front that terminates TLS, set `ORIGIN` (and/or `PROTOCOL_HEADER`/`HOST_HEADER`, read by `@sveltejs/adapter-bun`) so the app knows the real public origin for anything that does depend on it — this affects `@sveltejs/adapter-bun`'s own request handling, separate from `APP_URL`. The mismatch cuts both ways: an https `APP_URL` makes session cookies always `Secure`, so if browsers actually reach this server over plain http (TLS termination missing or misconfigured in front of it), the browser silently drops the cookie and sign-in loops forever with no error. See "Reverse proxy, TLS and NODE_ENV" below for the fuller walkthrough.
 
-**Reverse proxy / client IP**: Better Auth's rate limiter (used for the auth endpoints — see the table below) keys on a client IP taken from the HTTP header named by `TRUSTED_IP_HEADER` (default `x-mutuvia-client-ip`). The app always manages that header itself: on every request, `src/hooks.server.ts` strips any client-supplied value and sets it from SvelteKit's `event.getClientAddress()` — a client can never choose its own rate-limit bucket, and limiting is never silently skipped for lack of a determinable IP (unlike pointing Better Auth directly at a raw, spoofable header like the default `x-forwarded-for`). Behind a reverse proxy, `event.getClientAddress()` is only correct once you set `ADDRESS_HEADER` (the proxy header to trust, e.g. `X-Forwarded-For`) and usually `XFF_DEPTH` (how many trusted proxy hops to skip) — both are `svelte-adapter-bun`'s own env vars, read directly, not wrapped by this app. Without `ADDRESS_HEADER`, rate limiting still runs, but behind a proxy it buckets every visitor by the proxy's own address instead of their real IP — the app warns loudly about this at startup in production.
+**Reverse proxy / client IP**: Better Auth's rate limiter (used for the auth endpoints — see the table below) keys on a client IP taken from the HTTP header named by `TRUSTED_IP_HEADER` (default `x-mutuvia-client-ip`). The app always manages that header itself: on every request, `src/hooks.server.ts` strips any client-supplied value and sets it from SvelteKit's `event.getClientAddress()` — a client can never choose its own rate-limit bucket, and limiting is never silently skipped for lack of a determinable IP (unlike pointing Better Auth directly at a raw, spoofable header like the default `x-forwarded-for`). Behind a reverse proxy, `event.getClientAddress()` is only correct once you set `ADDRESS_HEADER` (the proxy header to trust, e.g. `X-Forwarded-For`) and usually `XFF_DEPTH` (how many trusted proxy hops to skip) — both are `@sveltejs/adapter-bun`'s own env vars, read directly, not wrapped by this app. Without `ADDRESS_HEADER`, rate limiting still runs, but behind a proxy it buckets every visitor by the proxy's own address instead of their real IP — the app warns loudly about this at startup in production.
 
 **Rate-limit table growth**: the `rate_limit` table (one row per IP+endpoint bucket Better Auth has seen) is **not pruned by Better Auth itself** — rows accumulate indefinitely. For a small-community deployment this stays small in practice, but a periodic manual cleanup (e.g. `DELETE FROM rate_limit WHERE last_request < <cutoff>`) is worth scheduling for long-running deployments; an automated job is out of scope for this PR.
 
@@ -119,53 +122,55 @@ docker compose --profile postgres up -d
 
 The phone-side nuance: the format check uses `libphonenumber-js`'s "possible" (length/shape) test, not full validity, so two numbers that are merely structurally plausible but not both real, assigned numbers — e.g. `+39612345678` alongside `+390612345678` — are each accepted and each get their own throttle budget. These are not aliases of one handset (unlike the email cases above); they're simply different, or non-existent, numbers, so there is no real destination being double-counted — and any actual abuse through this gap is still bounded by the per-IP limiter and by Prelude's own fraud checks on the send itself.
 
-| Variable                            | Required | Default                            | Description                                                                                                                                                                                                                                                                            |
-| ----------------------------------- | -------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BETTER_AUTH_SECRET`                | **Yes**  | —                                  | Min 32 chars. Signs Better Auth sessions. Generate with `bun run generate-secret`.                                                                                                                                                                                                     |
-| `APP_URL`                           | No       | auto-detected                      | Public base URL. Used in QR links and auth. On Render, falls back to `RENDER_EXTERNAL_URL`. In dev, falls back to the Vite server's network URL (LAN IP when `--host` is used).                                                                                                        |
-| `PORT`                              | No       | `3000`                             | Server listen port.                                                                                                                                                                                                                                                                    |
-| `PUBLIC_APP_NAME`                   | No       | `Mutuvia`                          | Display name for rebranding.                                                                                                                                                                                                                                                           |
-| `PUBLIC_APP_TAGLINE`                | No       | `Together, we are more.`           | Tagline fallback (localized via i18n).                                                                                                                                                                                                                                                 |
-| `PUBLIC_COMMUNITY_DOC_URL`          | No       | —                                  | URL linked in Settings → About.                                                                                                                                                                                                                                                        |
-| `DB_PROVIDER`                       | No       | `sqlite`                           | Database backend: `sqlite` or `pg`.                                                                                                                                                                                                                                                    |
-| `DB_FILE_NAME`                      | No       | `sqlite.db`                        | SQLite file path.                                                                                                                                                                                                                                                                      |
-| `DATABASE_URL`                      | PG only  | —                                  | Full PostgreSQL connection URL including password.                                                                                                                                                                                                                                     |
-| `POSTGRES_PASSWORD`                 | PG only  | —                                  | Docker only: initialises the managed postgres container. Must match the password in `DATABASE_URL`.                                                                                                                                                                                    |
-| `UNIT_CODE`                         | No       | `EUR`                              | ISO 4217 code or custom unit identifier.                                                                                                                                                                                                                                               |
-| `PUBLIC_UNIT_SYMBOL`                | No       | `€`                                | Displayed unit symbol.                                                                                                                                                                                                                                                                 |
-| `PUBLIC_UNIT_DISPLAY_NAME`          | No       | `euro`                             | Lowercase singular name for the unit.                                                                                                                                                                                                                                                  |
-| `QR_TTL_SECONDS`                    | No       | `259200`                           | Default expiry for a **one-time** QR, in seconds (default: 3 days). The creator can pick a different preset (1h/1d/3d/1w/30d) in the app; this is only the default selection.                                                                                                          |
-| `REUSABLE_QR_TTL_SECONDS`           | No       | — (never)                          | Default expiry for a **reusable** QR, in seconds. Unset/empty means "never expire" — the historical behavior. See "QR expiry" below.                                                                                                                                                   |
-| `QR_MAX_TTL_SECONDS`                | No       | — (unbounded)                      | Optional upper bound, in seconds, on any QR's expiry. Removes every preset above it, and removes "never" entirely (even for reusable QRs). The app refuses to start if `QR_TTL_SECONDS` or `REUSABLE_QR_TTL_SECONDS` would exceed it — see "QR expiry" below.                          |
-| `EXPIRED_QR_RETENTION_SECONDS`      | No       | `259200`                           | How long expired QR records stay in the pending list before being hidden (default: 3 days). Display-only today — there is no background deletion job.                                                                                                                                  |
-| `MAX_TRANSACTION_AMOUNT`            | No       | `100000000`                        | Sanity bound on a single transaction's amount, in minor units (cents). Not a credit limit — only rejects fat-fingered or malicious amounts before they reach the ledger. Must not exceed `2147483647` (PostgreSQL `integer` max; ledger columns are `integer` on both providers).      |
-| `DEV_LOG_OTP`                       | No       | `false`                            | Prints OTPs to the console instead of sending them. Defaults off; set to `true` for local dev. Allowed in production (e.g. temporary debugging) but logs a loud startup warning and does **not** count as a configured delivery channel below.                                         |
-| `TRUSTED_IP_HEADER`                 | No       | `x-mutuvia-client-ip`              | Header Better Auth's rate limiter reads the client IP from. The app manages this header itself on every request — see "Reverse proxy / client IP" above. Only change this if you have a specific reason to rename it.                                                                  |
-| `RATE_LIMIT_DISABLE_FOR_TESTING`    | No       | `false`                            | Test-only kill switch for Better Auth's rate limiter. Only honoured when `NODE_ENV` is `development`/`test` (never in production, regardless of this value) — logs a loud startup warning whenever it's in effect. Used by Playwright's `webServer`; do not set in a real deployment.  |
-| `OTP_THROTTLE_DISABLE_FOR_TESTING`  | No       | `false`                            | Same kill switch, for the independent per-destination OTP send throttle (3 sends/10 min, 10/day per phone number or email). Same production fail-closed behaviour and startup warning as above.                                                                                        |
-| `PHONE_COUNTRY_ALLOWLIST`           | No       | —                                  | Comma-separated ISO 3166-1 alpha-2 country codes (e.g. `PT,NL,DE,ES,FR`). When set, phone sign-up/OTP is restricted to numbers resolving to one of these countries — an SMS-pumping (toll fraud) defense. A number whose country can't be determined is rejected whenever this is set. |
-| `PRELUDE_API_TOKEN`                 | Prod     | —                                  | SMS OTP delivery via Prelude Verify. At least one of this or `SMTP_HOST` is required in production — the app refuses to start otherwise. Omit in dev — set `DEV_LOG_OTP=true` to see OTPs in the console.                                                                              |
-| `SMTP_HOST`                         | Prod     | —                                  | SMTP server for email OTP. Works with any provider (Resend, Brevo, SES, etc.). Omit in dev — set `DEV_LOG_OTP=true` to see OTPs in the console.                                                                                                                                        |
-| `SMTP_PORT`                         | No       | `587`                              | SMTP port (`587` for STARTTLS, `465` for implicit TLS).                                                                                                                                                                                                                                |
-| `SMTP_SECURE`                       | No       | `false`                            | Set `true` for port 465 (implicit TLS); `false` uses STARTTLS.                                                                                                                                                                                                                         |
-| `SMTP_USER`                         | No       | —                                  | SMTP username (required when your provider needs auth).                                                                                                                                                                                                                                |
-| `SMTP_PASS`                         | No       | —                                  | SMTP password. Must be set together with `SMTP_USER`.                                                                                                                                                                                                                                  |
-| `SMTP_FROM`                         | No       | `{APP_NAME} <noreply@example.com>` | Sender address for OTP emails.                                                                                                                                                                                                                                                         |
-| `PUBLIC_VAPID_KEY`                  | Push     | —                                  | VAPID public key for Web Push. Generate with `bunx web-push generate-vapid-keys`. Required for push notifications to backgrounded PWA users.                                                                                                                                           |
-| `PRIVATE_VAPID_KEY`                 | Push     | —                                  | VAPID private key for Web Push.                                                                                                                                                                                                                                                        |
-| `VAPID_SUBJECT`                     | No       | `mailto:admin@example.com`         | VAPID contact URL (`mailto:` or `https:`).                                                                                                                                                                                                                                             |
-| `PUSH_ENDPOINT_EXTRA_HOSTS`         | No       | —                                  | Comma-separated extra push-endpoint hosts to allow beyond the built-in browser vendor allowlist (`fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com`, `*.notify.windows.com`). Each entry is an exact host or `*.suffix`.                                    |
-| `ANDROID_PACKAGE_NAME`              | Android  | `org.mutuvia.app`                  | Android `applicationId` served in `/.well-known/assetlinks.json`.                                                                                                                                                                                                                      |
-| `ANDROID_SHA256_FINGERPRINTS`       | Android  | —                                  | Comma-separated SHA-256 fingerprints of the APK signing certificate; serves `/.well-known/assetlinks.json`.                                                                                                                                                                            |
-| `PUBLIC_SENTRY_DSN`                 | No       | —                                  | Sentry DSN. Set to enable error tracking (session replay is deliberately not used — see "Security headers" → "Sentry" below). (The interactive feedback widget is deliberately not used — see "Security headers" below.)                                                               |
-| `SENTRY_AUTH_TOKEN`                 | CI       | —                                  | Sentry auth token for source map uploads. Only needed in CI builds.                                                                                                                                                                                                                    |
-| `SENTRY_ORG`                        | CI       | —                                  | Sentry organisation slug. Only needed in CI builds.                                                                                                                                                                                                                                    |
-| `SENTRY_PROJECT`                    | CI       | —                                  | Sentry project slug. Only needed in CI builds.                                                                                                                                                                                                                                         |
-| `PUBLIC_SENTRY_TRACES_SAMPLE_RATE`  | No       | `0.1`                              | Fraction (0–1) of transactions sampled for Sentry performance tracing. Shared by client and server init — see "Security headers" below.                                                                                                                                                |
-| `SENTRY_TUNNEL_MAX_BODY_BYTES`      | No       | `5000000`                          | Cap on a single `/sentry-tunnel` request body, enforced against actual bytes streamed (never the client-supplied `Content-Length`).                                                                                                                                                    |
-| `SENTRY_TUNNEL_UPSTREAM_TIMEOUT_MS` | No       | `5000`                             | Timeout, in milliseconds, on the `/sentry-tunnel` → Sentry ingest upstream fetch.                                                                                                                                                                                                      |
-| `HSTS_MAX_AGE_SECONDS`              | No       | `15552000`                         | `Strict-Transport-Security` max-age, in seconds (180 days). Only sent when BOTH `APP_URL` is https AND the current request is itself seen as https — see "Security headers" below and "Reverse proxy / client IP" above (`ORIGIN`/`PROTOCOL_HEADER`).                                  |
-| `HSTS_INCLUDE_SUBDOMAINS`           | No       | `false`                            | Adds `includeSubDomains` to the HSTS header. Off by default — see "Security headers" below for why.                                                                                                                                                                                    |
+| Variable                            | Required | Default                            | Description                                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------- | -------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BETTER_AUTH_SECRET`                | **Yes**  | —                                  | Min 32 chars. Signs Better Auth sessions. Generate with `bun run generate-secret`.                                                                                                                                                                                                                                              |
+| `APP_URL`                           | No       | auto-detected                      | Public base URL. Used in QR links and auth. On Render, falls back to `RENDER_EXTERNAL_URL`. In dev, falls back to the Vite server's network URL (LAN IP when `--host` is used).                                                                                                                                                 |
+| `PORT`                              | No       | `3000`                             | Server listen port (`@sveltejs/adapter-bun`; see "Reverse proxy, TLS and NODE_ENV" for the other adapter variables).                                                                                                                                                                                                            |
+| `CONNECTION_IDLE_TIMEOUT`           | No       | — (Bun's default)                  | Idle timeout for connections, in seconds (max `255`). Replaces `IDLE_TIMEOUT`, which is now ignored — the app warns at startup if it's still set. `@sveltejs/adapter-bun` env var, read directly.                                                                                                                               |
+| `SHUTDOWN_TIMEOUT`                  | No       | `30`                               | Seconds `@sveltejs/adapter-bun` waits for in-flight requests to drain after SIGTERM/SIGINT. The app closes its SSE streams on those signals, so shutdown is fast even with clients connected. Keep the Compose `stop_grace_period` (35 s in `docker-compose.yml`) above this value, or Docker SIGKILLs the container mid-drain. |
+| `PUBLIC_APP_NAME`                   | No       | `Mutuvia`                          | Display name for rebranding.                                                                                                                                                                                                                                                                                                    |
+| `PUBLIC_APP_TAGLINE`                | No       | `Together, we are more.`           | Tagline fallback (localized via i18n).                                                                                                                                                                                                                                                                                          |
+| `PUBLIC_COMMUNITY_DOC_URL`          | No       | —                                  | URL linked in Settings → About.                                                                                                                                                                                                                                                                                                 |
+| `DB_PROVIDER`                       | No       | `sqlite`                           | Database backend: `sqlite` or `pg`.                                                                                                                                                                                                                                                                                             |
+| `DB_FILE_NAME`                      | No       | `sqlite.db`                        | SQLite file path.                                                                                                                                                                                                                                                                                                               |
+| `DATABASE_URL`                      | PG only  | —                                  | Full PostgreSQL connection URL including password.                                                                                                                                                                                                                                                                              |
+| `POSTGRES_PASSWORD`                 | PG only  | —                                  | Docker only: initialises the managed postgres container. Must match the password in `DATABASE_URL`.                                                                                                                                                                                                                             |
+| `UNIT_CODE`                         | No       | `EUR`                              | ISO 4217 code or custom unit identifier.                                                                                                                                                                                                                                                                                        |
+| `PUBLIC_UNIT_SYMBOL`                | No       | `€`                                | Displayed unit symbol.                                                                                                                                                                                                                                                                                                          |
+| `PUBLIC_UNIT_DISPLAY_NAME`          | No       | `euro`                             | Lowercase singular name for the unit.                                                                                                                                                                                                                                                                                           |
+| `QR_TTL_SECONDS`                    | No       | `259200`                           | Default expiry for a **one-time** QR, in seconds (default: 3 days). The creator can pick a different preset (1h/1d/3d/1w/30d) in the app; this is only the default selection.                                                                                                                                                   |
+| `REUSABLE_QR_TTL_SECONDS`           | No       | — (never)                          | Default expiry for a **reusable** QR, in seconds. Unset/empty means "never expire" — the historical behavior. See "QR expiry" below.                                                                                                                                                                                            |
+| `QR_MAX_TTL_SECONDS`                | No       | — (unbounded)                      | Optional upper bound, in seconds, on any QR's expiry. Removes every preset above it, and removes "never" entirely (even for reusable QRs). The app refuses to start if `QR_TTL_SECONDS` or `REUSABLE_QR_TTL_SECONDS` would exceed it — see "QR expiry" below.                                                                   |
+| `EXPIRED_QR_RETENTION_SECONDS`      | No       | `259200`                           | How long expired QR records stay in the pending list before being hidden (default: 3 days). Display-only today — there is no background deletion job.                                                                                                                                                                           |
+| `MAX_TRANSACTION_AMOUNT`            | No       | `100000000`                        | Sanity bound on a single transaction's amount, in minor units (cents). Not a credit limit — only rejects fat-fingered or malicious amounts before they reach the ledger. Must not exceed `2147483647` (PostgreSQL `integer` max; ledger columns are `integer` on both providers).                                               |
+| `DEV_LOG_OTP`                       | No       | `false`                            | Prints OTPs to the console instead of sending them. Defaults off; set to `true` for local dev. Allowed in production (e.g. temporary debugging) but logs a loud startup warning and does **not** count as a configured delivery channel below.                                                                                  |
+| `TRUSTED_IP_HEADER`                 | No       | `x-mutuvia-client-ip`              | Header Better Auth's rate limiter reads the client IP from. The app manages this header itself on every request — see "Reverse proxy / client IP" above. Only change this if you have a specific reason to rename it.                                                                                                           |
+| `RATE_LIMIT_DISABLE_FOR_TESTING`    | No       | `false`                            | Test-only kill switch for Better Auth's rate limiter. Only honoured when `NODE_ENV` is `development`/`test` (never in production, regardless of this value) — logs a loud startup warning whenever it's in effect. Used by Playwright's `webServer`; do not set in a real deployment.                                           |
+| `OTP_THROTTLE_DISABLE_FOR_TESTING`  | No       | `false`                            | Same kill switch, for the independent per-destination OTP send throttle (3 sends/10 min, 10/day per phone number or email). Same production fail-closed behaviour and startup warning as above.                                                                                                                                 |
+| `PHONE_COUNTRY_ALLOWLIST`           | No       | —                                  | Comma-separated ISO 3166-1 alpha-2 country codes (e.g. `PT,NL,DE,ES,FR`). When set, phone sign-up/OTP is restricted to numbers resolving to one of these countries — an SMS-pumping (toll fraud) defense. A number whose country can't be determined is rejected whenever this is set.                                          |
+| `PRELUDE_API_TOKEN`                 | Prod     | —                                  | SMS OTP delivery via Prelude Verify. At least one of this or `SMTP_HOST` is required in production — the app refuses to start otherwise. Omit in dev — set `DEV_LOG_OTP=true` to see OTPs in the console.                                                                                                                       |
+| `SMTP_HOST`                         | Prod     | —                                  | SMTP server for email OTP. Works with any provider (Resend, Brevo, SES, etc.). Omit in dev — set `DEV_LOG_OTP=true` to see OTPs in the console.                                                                                                                                                                                 |
+| `SMTP_PORT`                         | No       | `587`                              | SMTP port (`587` for STARTTLS, `465` for implicit TLS).                                                                                                                                                                                                                                                                         |
+| `SMTP_SECURE`                       | No       | `false`                            | Set `true` for port 465 (implicit TLS); `false` uses STARTTLS.                                                                                                                                                                                                                                                                  |
+| `SMTP_USER`                         | No       | —                                  | SMTP username (required when your provider needs auth).                                                                                                                                                                                                                                                                         |
+| `SMTP_PASS`                         | No       | —                                  | SMTP password. Must be set together with `SMTP_USER`.                                                                                                                                                                                                                                                                           |
+| `SMTP_FROM`                         | No       | `{APP_NAME} <noreply@example.com>` | Sender address for OTP emails.                                                                                                                                                                                                                                                                                                  |
+| `PUBLIC_VAPID_KEY`                  | Push     | —                                  | VAPID public key for Web Push. Generate with `bunx web-push generate-vapid-keys`. Required for push notifications to backgrounded PWA users.                                                                                                                                                                                    |
+| `PRIVATE_VAPID_KEY`                 | Push     | —                                  | VAPID private key for Web Push.                                                                                                                                                                                                                                                                                                 |
+| `VAPID_SUBJECT`                     | No       | `mailto:admin@example.com`         | VAPID contact URL (`mailto:` or `https:`).                                                                                                                                                                                                                                                                                      |
+| `PUSH_ENDPOINT_EXTRA_HOSTS`         | No       | —                                  | Comma-separated extra push-endpoint hosts to allow beyond the built-in browser vendor allowlist (`fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.push.apple.com`, `*.notify.windows.com`). Each entry is an exact host or `*.suffix`.                                                                             |
+| `ANDROID_PACKAGE_NAME`              | Android  | `org.mutuvia.app`                  | Android `applicationId` served in `/.well-known/assetlinks.json`.                                                                                                                                                                                                                                                               |
+| `ANDROID_SHA256_FINGERPRINTS`       | Android  | —                                  | Comma-separated SHA-256 fingerprints of the APK signing certificate; serves `/.well-known/assetlinks.json`.                                                                                                                                                                                                                     |
+| `PUBLIC_SENTRY_DSN`                 | No       | —                                  | Sentry DSN. Set to enable error tracking (session replay is deliberately not used — see "Security headers" → "Sentry" below). (The interactive feedback widget is deliberately not used — see "Security headers" below.)                                                                                                        |
+| `SENTRY_AUTH_TOKEN`                 | CI       | —                                  | Sentry auth token for source map uploads. Only needed in CI builds.                                                                                                                                                                                                                                                             |
+| `SENTRY_ORG`                        | CI       | —                                  | Sentry organisation slug. Only needed in CI builds.                                                                                                                                                                                                                                                                             |
+| `SENTRY_PROJECT`                    | CI       | —                                  | Sentry project slug. Only needed in CI builds.                                                                                                                                                                                                                                                                                  |
+| `PUBLIC_SENTRY_TRACES_SAMPLE_RATE`  | No       | `0.1`                              | Fraction (0–1) of transactions sampled for Sentry performance tracing. Shared by client and server init — see "Security headers" below.                                                                                                                                                                                         |
+| `SENTRY_TUNNEL_MAX_BODY_BYTES`      | No       | `5000000`                          | Cap on a single `/sentry-tunnel` request body, enforced against actual bytes streamed (never the client-supplied `Content-Length`). `BODY_SIZE_LIMIT` (default `512K`) caps every request first, so the effective limit is the smaller of the two.                                                                              |
+| `SENTRY_TUNNEL_UPSTREAM_TIMEOUT_MS` | No       | `5000`                             | Timeout, in milliseconds, on the `/sentry-tunnel` → Sentry ingest upstream fetch.                                                                                                                                                                                                                                               |
+| `HSTS_MAX_AGE_SECONDS`              | No       | `15552000`                         | `Strict-Transport-Security` max-age, in seconds (180 days). Only sent when BOTH `APP_URL` is https AND the current request is itself seen as https — see "Security headers" below and "Reverse proxy / client IP" above (`ORIGIN`/`PROTOCOL_HEADER`).                                                                           |
+| `HSTS_INCLUDE_SUBDOMAINS`           | No       | `false`                            | Adds `includeSubDomains` to the HSTS header. Off by default — see "Security headers" below for why.                                                                                                                                                                                                                             |
 
 ### Reverse proxy, TLS and NODE_ENV
 
@@ -175,7 +180,7 @@ separate things depend on that proxy being configured correctly — getting any 
 fail silently (a cookie that's dropped, a rate limiter that buckets everyone together, a header
 that's missing) rather than with an obvious error:
 
-- **`ORIGIN` / `PROTOCOL_HEADER` / `HOST_HEADER`** — `svelte-adapter-bun`'s own env vars (not
+- **`ORIGIN` / `PROTOCOL_HEADER` / `HOST_HEADER`** — `@sveltejs/adapter-bun`'s own env vars (not
   wrapped by this app), read directly by the adapter to decide what protocol/host it believes the
   current request arrived over. Set a fixed `ORIGIN` (e.g. `https://example.com`) if this
   deployment only ever serves one origin, or `PROTOCOL_HEADER`/`HOST_HEADER` (e.g.
@@ -183,22 +188,46 @@ that's missing) rather than with an obvious error:
   either, the adapter assumes every request is https — harmless if that's actually true, but see
   "Security headers" below for why that assumption can make HSTS lie about a request that really
   arrived over plain http. This is separate from `APP_URL` (which only controls what the app
-  itself builds — QR links, auth trusted-origin checks) — see the paragraph above.
-- **`ADDRESS_HEADER` / `XFF_DEPTH`** — also `svelte-adapter-bun`'s own env vars, read directly by
+  itself builds — QR links, auth trusted-origin checks) — see the paragraph above. The adapter
+  validates these strictly and fails at startup on an `ORIGIN` without a scheme (e.g.
+  `example.com` instead of `https://example.com`); a request whose `PROTOCOL_HEADER` value is
+  anything other than `http`/`https` gets a 400 (only when `ORIGIN` is unset).
+- **`ADDRESS_HEADER` / `XFF_DEPTH`** — also `@sveltejs/adapter-bun`'s own env vars, read directly by
   `event.getClientAddress()`. Without `ADDRESS_HEADER` set to the proxy's real client-IP header
   (e.g. `X-Forwarded-For`), every visitor behind the proxy shares one rate-limit bucket (see
   "Reverse proxy / client IP" above) — in practice, one busy visitor's traffic can lock out
   everyone else from signing in. `XFF_DEPTH` says how many trusted proxy hops to skip when more
-  than one proxy is in the chain.
+  than one proxy is in the chain (counted from the right of the header; must be a number ≥ 1 —
+  `XFF_DEPTH=0` or a non-numeric value fails at startup). `PORT_HEADER` is likewise a header
+  _name_ (e.g. `x-forwarded-port`); a request whose header _value_ is non-numeric gets a 400 at
+  request time (only when `ORIGIN` is unset; with `ORIGIN` set the adapter never reads it) — it
+  is not a startup failure.
+
+  **Trust boundary**: when `ADDRESS_HEADER` is set, the app port must be reachable **only**
+  through the trusted proxy. Otherwise a client can send that header itself, spoof its IP and
+  bypass the per-IP auth rate limiting. Bind the app port to loopback (`127.0.0.1`) when the
+  proxy runs on the host, or expose it only on a private network when the proxy is a container.
+  The app also fails closed on `/api/auth/*` when the resolved address is not a single IP
+  literal (e.g. `1.2.3.4:5678`, `unknown`), rather than skipping rate limiting.
+
+- **Health probes need a `Host` header** — `@sveltejs/adapter-bun` answers 400 to a request
+  without one, even with `ORIGIN` set. HTTP/1.0 probes that omit it (e.g. HAProxy's default
+  `option httpchk`) fail; send `Host` explicitly. The Docker `HEALTHCHECK` (`wget`) is fine.
 - **TLS termination itself** — this app never terminates TLS; it always expects to receive plain
   http from whatever's in front of it (the proxy, or a platform like Render that terminates TLS
   for you). Terminate TLS at the proxy, forward http internally, and set `ORIGIN`/
   `PROTOCOL_HEADER` above so the app knows that forwarded traffic really did arrive over https.
 - **`NODE_ENV=production`** — required for `validateConfig()`'s startup checks (`BETTER_AUTH_SECRET`
   strength, a configured OTP delivery channel, rate-limiting kill switches rejected, etc. — see
-  `src/lib/config.ts`) to actually run, and for `svelte-adapter-bun` and any Sentry integration
-  that branches on it at runtime. The Dockerfile sets it in both build and runtime stages; if
-  you're running `bun build/index.js` outside Docker, set it yourself.
+  `src/lib/config.ts`) to actually run, and for `@sveltejs/adapter-bun` and any Sentry integration
+  that branches on it at runtime. It is read from the environment when the server starts (there
+  is no build-time define any more), so setting it at runtime is enough. The Dockerfile sets it
+  in both build and runtime stages; if you're running `bun build/index.js` outside Docker, set
+  it yourself.
+
+**Other adapter variables**: `HOST`, `PORT` (default `3000`), `SOCKET_PATH`, `BODY_SIZE_LIMIT`
+(default `512K`), `CONNECTION_IDLE_TIMEOUT` and `SHUTDOWN_TIMEOUT` (see the table above) are
+read directly by `@sveltejs/adapter-bun`. Precompressed (`.br`/`.gz`) static assets are served.
 
 **Backups**: neither SQLite nor PostgreSQL backups are automated by this app.
 
@@ -211,36 +240,6 @@ that's missing) rather than with an obvious error:
   if you're not running the bundled `postgres:17-alpine` container) against `DATABASE_URL`; there's
   nothing app-specific here beyond the schema itself, which `drizzle-kit`'s migration history in
   `drizzle/pg/` fully describes.
-
-### Bun adapter patch
-
-Production builds depend on a local patch to `svelte-adapter-bun`,
-[`patches/svelte-adapter-bun@1.0.1.patch`](patches/svelte-adapter-bun@1.0.1.patch), applied
-automatically by `bun install` (`patchedDependencies` in `package.json`). **Do not remove it, and
-re-create it whenever the adapter version changes.**
-
-- **What it fixes:** the adapter re-bundles the server with rolldown but doesn't set `platform`,
-  so rolldown defaults to the _browser_ platform. That resolves `@better-auth/core`'s
-  `./async_hooks` export through its `browser` condition to a polyfill holding a single global
-  "current request" slot instead of Node's `AsyncLocalStorage`. Concurrent requests then overwrite
-  each other's auth request state and randomly fail with HTTP 500
-  (`No request state found … within a runWithRequestState callback`). `bun run dev` is unaffected,
-  since Vite keeps `better-auth` external there; only built servers (Docker, `bun run build`) are.
-- **The patch:** two small changes to the adapter's rolldown call in `dist/index.js`:
-  - `platform: "node"` (above);
-  - `transform.define` for `process.env.NODE_ENV` from the real build environment. Without it the
-    adapter bakes the literal string `"development"` into the server bundle, so `NODE_ENV=production`
-    (see "Reverse proxy, TLS and NODE_ENV" above) would have no effect
-    ([upstream #88](https://github.com/gornostay25/svelte-adapter-bun/issues/88)).
-- **Guard:** `bun run build` ends with `scripts/check-server-bundle.ts`, which fails the build if
-  the polyfill shows up in `build/server`. Bun only applies a patch to the exact version it names,
-  so a version bump (e.g. a Dependabot PR) silently drops it; this check then fails CI instead of
-  shipping the bug.
-- **Bumping the adapter:** `bun patch svelte-adapter-bun`, re-apply both changes in
-  `node_modules/svelte-adapter-bun/dist/index.js`, then `bun patch --commit node_modules/svelte-adapter-bun`.
-  Upgrading alone doesn't help: 1.0.2 has the same rolldown call.
-- **Long term:** `svelte-adapter-bun` is deprecated in favour of the official
-  `@sveltejs/adapter-bun`, which requires SvelteKit 3. Moving to it removes the need for this patch.
 
 ---
 
@@ -263,7 +262,7 @@ Better Auth routes) carries a baseline set of security headers, applied in one p
 (`src/hooks.server.ts`'s `handle`, backed by `src/lib/server/security-headers.ts`). A few requests
 never reach that code at all — see "Known gaps" below.
 
-- **Content-Security-Policy** — set via `svelte.config.js`'s `kit.csp` (`mode: 'auto'`, nonce-based
+- **Content-Security-Policy** — set via the `csp` option in `vite.config.ts`'s `kit` config (`mode: 'auto'`, nonce-based
   — nothing in this app is prerendered). `default-src 'self'`; `script-src 'self' wasm-unsafe-eval`
   (the QR scanner's self-hosted WASM module needs the latter); `style-src 'self'` with
   `style-src-attr 'unsafe-inline'` (inline `style="..."` attributes only — bits-ui's floating-ui
@@ -275,8 +274,8 @@ never reach that code at all — see "Known gaps" below.
   `object-src 'none'`. `upgrade-insecure-requests` is deliberately **not** set — it would force
   every request to https even for local dev / the E2E suite, which run over plain http.
 - **`Strict-Transport-Security`** — only when BOTH `APP_URL` is https AND the current request is
-  itself seen as https via `event.url.protocol`. Both are required: `svelte-adapter-bun`'s own
-  `get_origin()` (`dist/files/handler.js`) defaults a request's protocol to `https` whenever
+  itself seen as https via `event.url.protocol`. Both are required: `@sveltejs/adapter-bun`'s own
+  origin handling defaults a request's protocol to `https` whenever
   neither its `ORIGIN` nor `PROTOCOL_HEADER` env var is configured, regardless of whether real
   traffic is actually arriving over TLS — so `event.url.protocol` alone is not trustworthy on an
   all-http deployment that hasn't set either. Requiring `APP_URL` to also be https closes that for
@@ -287,7 +286,7 @@ never reach that code at all — see "Known gaps" below.
   termination). `HSTS_MAX_AGE_SECONDS` / `HSTS_INCLUDE_SUBDOMAINS` control it; `includeSubDomains`
   and `preload` are off by default, since this app can't know whether you control every subdomain
   of your deployment's domain.
-- **`X-Content-Type-Options: nosniff`**, **`Referrer-Policy: no-referrer`**,
+- **`X-Content-Type-Options: nosniff`**, **`Referrer-Policy: strict-origin`** (only the bare origin is ever sent as Referer, never a path or query, so payment links and OTP destinations stay out of access logs; same-origin form POSTs keep a real `Origin`, which SvelteKit's CSRF check needs),
   **`Permissions-Policy: camera=(self), geolocation=(), microphone=()`** (camera is granted to
   same-origin content for the QR scanner; geolocation/microphone are never used),
   **`X-Frame-Options: DENY`** and **`Cross-Origin-Opener-Policy: same-origin`** (legacy/defense-in-
@@ -300,7 +299,7 @@ never reach that code at all — see "Known gaps" below.
   since it judges auth state from the session that existed _before_ the request), and any response
   that sets a cookie at all. Never overrides a `Cache-Control` a route already set itself (the SSE
   stream's `no-cache`, `/.well-known/assetlinks.json`'s `public, max-age=3600`). Hashed, immutable
-  static assets (`/_app/immutable/*`) are served directly by `svelte-adapter-bun`'s own static file
+  static assets (`/_app/immutable/*`) are served directly by `@sveltejs/adapter-bun`'s own static file
   handler, which never reaches this logic at all — their own
   `public,max-age=31536000,immutable` is untouched. A CDN/shared cache in front of this app should
   respect `Cache-Control` as given; no additional `Vary` tuning was needed since nothing here
@@ -313,20 +312,27 @@ Accept` when a route serves both a page and an endpoint).
 
 ### Known gaps (cannot be fixed from `handle`)
 
-A few responses never reach `src/hooks.server.ts`'s `handle` hook at all, so they carry none of
-the headers above:
+A few responses never reach `src/hooks.server.ts`'s `handle` hook, or are replaced by SvelteKit
+after it, so they carry none of the headers above (the `handle` doc comment in
+`src/hooks.server.ts` is the authoritative list):
 
 - **SvelteKit's built-in CSRF origin check** answers its plain-text 403 _before_ `handle` runs for
-  a cross-origin form submission (a protection this app also relies on) — see
-  `src/hooks.server.ts`'s own comment on this for the full list of pre-`handle` gaps (that same
-  comment also covers a malformed-URI 400, a canonical trailing-slash 308, and a couple of
-  SvelteKit-internal `/${app_dir}/*` paths).
-- **Every static file `svelte-adapter-bun` serves directly** — `/service-worker.js`,
+  a cross-origin form submission (a protection this app also relies on). The same goes for the
+  canonical trailing-slash 308, `/_app/*` 404s and `/_app/env.js`, the 400 for a reserved
+  `x-sveltekit-*` query parameter, and a 500 from `reroute`.
+- **`__data.json` redirects** — SvelteKit replaces any redirect returned from `handle` on a data
+  request with its own redirect JSON, dropping our headers.
+- **A non-redirect throw from a hook** (e.g. the fail-closed throw on `/api/auth` when the client
+  address can't be determined) becomes SvelteKit's fatal 500 without our headers.
+- **Every static file `@sveltejs/adapter-bun` serves directly** — `/service-worker.js`,
   `/manifest.webmanifest`, everything under `/_app/immutable/*`, and the self-hosted
   `/wasm/zxing_reader.wasm` — gets **no security headers at all**, including the service worker
-  script itself. If you terminate TLS at a reverse proxy in front of this app, that's the natural
-  place to add `X-Content-Type-Options: nosniff` (and, if you want one, a CSP) to those static
-  responses too — this app does not attempt to patch `svelte-adapter-bun` to add them itself.
+  script itself.
+
+If you need full coverage, set the constant headers (`X-Content-Type-Options: nosniff`, and a CSP
+if you want one) at the reverse proxy in front of this app; this app does not add them to
+these responses itself. A per-request CSP nonce cannot be set at a proxy, so the nonce-based CSP
+above stays app-side.
 
 **QR scanner WASM**: `src/lib/components/qr-scanner.svelte` self-hosts `zxing-wasm`'s
 `zxing_reader.wasm` (via `barcode-detector`'s ponyfill) at `/wasm/zxing_reader.wasm`, instead of
@@ -443,8 +449,8 @@ rate limiter was considered and deferred, since the checks above already bound i
 
 | Layer         | Choice                                                                          |
 | ------------- | ------------------------------------------------------------------------------- |
-| Framework     | SvelteKit (Svelte 5 with Runes)                                                 |
-| Runtime       | Bun (via svelte-adapter-bun)                                                    |
+| Framework     | SvelteKit 3 (Svelte 5 with Runes) on Vite 8                                     |
+| Runtime       | Bun (via `@sveltejs/adapter-bun`)                                               |
 | UI            | shadcn-svelte + Tailwind CSS v4                                                 |
 | Auth          | Better Auth (SMS OTP via Prelude Verify, email OTP via SMTP)                    |
 | ORM           | Drizzle ORM                                                                     |
@@ -453,7 +459,7 @@ rate limiter was considered and deferred, since the checks above already bound i
 | QR            | `qrcode` (plain `crypto.randomUUID()` payment-request ids — no signed JWT)      |
 | Realtime      | SSE (server-sent events) + Web Push (`web-push`, VAPID)                         |
 | Observability | Sentry (optional — error tracking; no session replay)                           |
-| PWA           | vite-plugin-pwa (`@vite-pwa/sveltekit`) — installable, offline fallback page    |
+| PWA           | `@vite-pwa/sveltekit` 2 — installable, offline fallback page                    |
 
 ---
 
@@ -477,25 +483,39 @@ rate limiter was considered and deferred, since the checks above already bound i
 
 ### Patched dependencies
 
-`package.json`'s `patchedDependencies` pins two packages to a patch tied to one exact version
-(`patches/svelte-adapter-bun@1.0.1.patch`, `patches/bun-git-hooks@0.3.1.patch`) — each patches a
-bug in that specific release's own source. `bun install` behaves differently when a patched
-dependency's installed version no longer matches the patch's pinned version: for most packages it
-fails outright, but for `bun-git-hooks` specifically it only **prints a warning** ("patch file ...
-no longer applies") and still **exits 0** — easy to miss in CI output, since the install step
-doesn't fail. `.github/dependabot.yml` excludes both packages from automatic bumps for exactly this
-reason (enforced against `patchedDependencies` by
-`scripts/check-dependabot-patches.test.ts`, so the two can't drift apart silently), so this should
-only come up if a patched dependency is bumped manually without re-checking the patch. **Follow-up,
-not yet implemented**: making CI treat that warning as a failure (e.g. `bun install 2>&1 | tee
-/tmp/install.log; ! grep -q 'no longer applies' /tmp/install.log`) would need a change to
-`.github/workflows/ci.yml`.
+`package.json`'s `patchedDependencies` pins four packages to a patch tied to one exact version:
+
+- `patches/bun-git-hooks@0.3.1.patch` — fixes a bug in that release's own source.
+- `patches/@vite-pwa%2Fsveltekit@2.0.6.patch`, `patches/@vite-pwa%2Fworkbox-build@8.0.15.patch`
+  and `patches/@unplugin-pwa%2Fcore@0.0.10.patch` — each polyfills `node:module`'s
+  `findPackageJSON`, which Bun doesn't implement
+  ([oven-sh/bun#23898](https://github.com/oven-sh/bun/issues/23898)); without them the PWA build
+  fails under Bun. Remove all three once Bun ships it.
+
+`bun install` behaves differently when a patched dependency's installed version no longer matches
+the patch's pinned version: for most packages it fails outright, but for `bun-git-hooks`
+specifically it only **prints a warning** ("patch file ... no longer applies") and still
+**exits 0** — easy to miss in CI output, since the install step doesn't fail.
+`.github/dependabot.yml` excludes all four packages from automatic bumps for exactly this reason
+(enforced against `patchedDependencies` by `scripts/check-dependabot-patches.test.ts`, so the two
+can't drift apart silently), so this should only come up if a patched dependency is bumped
+manually without re-checking the patch. **Follow-up, not yet implemented**: making CI treat that
+warning as a failure (e.g. `bun install 2>&1 | tee /tmp/install.log; ! grep -q 'no longer
+applies' /tmp/install.log`) would need a change to `.github/workflows/ci.yml`.
 
 ---
 
 ## Configuration
 
 All values in `.env`. See [`.env.example`](.env.example) for full documentation.
+
+**Declaring environment variables**: SvelteKit 3 only exposes the variables declared in
+[`src/env.ts`](src/env.ts) (via `defineEnvVars`); the app reads them through `$app/env/private` and
+`$app/env/public`. **A new environment variable must be added there, or it will be `undefined`.**
+The schemas are deliberately permissive (they return the raw string), so declaring a variable
+never fails the build; defaults and validation stay in `validateConfig()` in `src/lib/config.ts`.
+The adapter's own variables (`ORIGIN`, `PORT`, ...) are read directly by `@sveltejs/adapter-bun`
+and aren't declared there.
 
 Key settings for rebranding:
 
@@ -727,8 +747,11 @@ messages/
 ├── nl.json                  # Dutch translations
 └── de.json                  # German translations
 src/
+├── env.ts                   # Declares every env var (SvelteKit 3 `defineEnvVars`)
 ├── hooks.server.ts          # i18n locale resolution + auth session
-├── lib/
+├── pwa/
+│   └── service-worker.ts    # Service worker (own tsconfig; built by @vite-pwa/sveltekit)
+├── lib/                     # Imported as `#lib/...` (see "Import paths" below)
 │   ├── auth-client.ts       # Better Auth client (phone + email OTP)
 │   ├── config.ts            # Env-var config
 │   ├── paraglide/           # Generated Paraglide runtime (gitignored)
@@ -765,10 +788,17 @@ src/
 scripts/
 ├── migrate.ts               # DB migration runner (SQLite + PG)
 └── seed.ts                  # Test data seeder
+vite.config.ts               # Vite + SvelteKit config (kit options, CSP, PWA, adapter, Vitest)
 drizzle.config.sqlite.ts     # Drizzle Kit config for SQLite
 drizzle.config.pg.ts         # Drizzle Kit config for PostgreSQL
 docker-compose.yml           # Local PostgreSQL container
 ```
+
+**Import paths**: SvelteKit 3 has no `$lib` alias. Code under `src/lib/` is imported through the
+`#lib` subpath import (`package.json` `imports`), with an explicit file extension as it appears
+at runtime: `#lib/server/db.js` resolves to `db.ts`, `#lib/state.svelte.js` to `state.svelte.ts`,
+`#lib/server/index.js` to a barrel `index.ts`, and `.svelte` components keep `.svelte`. There is
+no `svelte.config.js`; SvelteKit's options are the first argument to `withPwa(...)` in `vite.config.ts`.
 
 ---
 

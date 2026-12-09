@@ -6,7 +6,7 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { cleanup, render } from '@testing-library/svelte';
 import { createRawSnippet } from 'svelte';
-import type { NotificationHandlers } from '$lib/notifications';
+import type { NotificationHandlers } from '#lib/notifications.js';
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -17,7 +17,7 @@ const onSpy = vi.fn<(handlers: NotificationHandlers) => () => void>().mockReturn
 const connectSpy = vi.fn();
 const disconnectSpy = vi.fn();
 
-vi.mock('$lib/sse-client', () => ({
+vi.mock('#lib/sse-client.js', () => ({
 	sseManager: {
 		connect: (...args: unknown[]) => connectSpy(...args),
 		disconnect: (...args: unknown[]) => disconnectSpy(...args),
@@ -35,21 +35,21 @@ vi.mock('svelte-sonner', () => ({
 	}
 }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
 	toast_transaction_accepted: ({ name, amount }: { name: string; amount: string }) =>
 		`${name} — ${amount}`,
 	toast_transaction_declined: () => 'Your request was declined'
 }));
 
-vi.mock('$lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
+vi.mock('#lib/paraglide/runtime.js', () => ({ getLocale: () => 'en' }));
 
-vi.mock('$lib/components/install-banner.svelte', () => ({ default: () => {} }));
-vi.mock('$lib/components/whats-new-dialog.svelte', () => ({ default: () => {} }));
-vi.mock('$lib/whats-new', () => ({
+vi.mock('#lib/components/install-banner.svelte', () => ({ default: () => {} }));
+vi.mock('#lib/components/whats-new-dialog.svelte', () => ({ default: () => {} }));
+vi.mock('#lib/whats-new.js', () => ({
 	getUnseenEntries: () => []
 }));
 
-vi.mock('$app/environment', () => ({ browser: true }));
+vi.mock('$app/env', () => ({ browser: true }));
 
 // Configurable page URL so individual tests can simulate different routes.
 const pageUrl = { pathname: '/home' };

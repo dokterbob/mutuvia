@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { RequestHandler } from './$types';
-import { db } from '$lib/server/db';
-import { appUsers } from '$lib/server/schema';
+import { db } from '#lib/server/db.js';
+import { appUsers } from '#lib/server/schema.js';
 import { eq } from 'drizzle-orm';
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 
 export const POST: RequestHandler = async ({ locals }) => {
 	if (!locals.appUser) {

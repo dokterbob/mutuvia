@@ -2,7 +2,7 @@
 
 import { describe, expect, test, vi } from 'vitest';
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: { maxTransactionAmount: 100_000_000 } // 1,000,000.00 at 2 decimal places
 }));
 

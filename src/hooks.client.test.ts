@@ -16,8 +16,9 @@ const { initMock, replayIntegrationMock } = vi.hoisted(() => ({
 
 vi.mock('virtual:pwa-register', () => ({ registerSW: vi.fn() }));
 
-vi.mock('$env/dynamic/public', () => ({
-	env: { PUBLIC_SENTRY_DSN: 'https://examplePublicKey@o0.ingest.sentry.io/0' }
+vi.mock('$app/env/public', () => ({
+	PUBLIC_SENTRY_DSN: 'https://examplePublicKey@o0.ingest.sentry.io/0',
+	PUBLIC_SENTRY_TRACES_SAMPLE_RATE: undefined
 }));
 
 vi.mock('@sentry/sveltekit', () => ({
@@ -28,6 +29,12 @@ vi.mock('@sentry/sveltekit', () => ({
 
 await import('./hooks.client');
 
+// Vitest 5 resets mock call history before every test, but the module under
+// test calls Sentry.init() exactly once, at import time — so snapshot those
+// calls here, before any test starts.
+const initCalls = [...initMock.mock.calls];
+const replayCalls = [...replayIntegrationMock.mock.calls];
+
 type InitOptions = {
 	integrations?: Array<{ name: string }>;
 	replaysSessionSampleRate?: number;
@@ -37,8 +44,8 @@ type InitOptions = {
 };
 
 function initOptions(): InitOptions {
-	expect(initMock).toHaveBeenCalledTimes(1);
-	return initMock.mock.calls[0][0] as InitOptions;
+	expect(initCalls).toHaveLength(1);
+	return initCalls[0][0] as InitOptions;
 }
 
 describe('hooks.client Sentry setup', () => {
@@ -46,7 +53,7 @@ describe('hooks.client Sentry setup', () => {
 		test('does not enable Session Replay', () => {
 			const options = initOptions();
 
-			expect(replayIntegrationMock).not.toHaveBeenCalled();
+			expect(replayCalls).toHaveLength(0);
 			expect(options.integrations ?? []).not.toContainEqual(
 				expect.objectContaining({ name: 'Replay' })
 			);

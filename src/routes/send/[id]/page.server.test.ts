@@ -5,7 +5,7 @@
 // actions) used to parse the submitted amount with `parseFloat`, which
 // accepted exponential notation, "Infinity", and unbounded values. They now
 // delegate to the shared `parseAmount()` (unit-tested in
-// `$lib/server/amount.test.ts`) — these tests only check that the route
+// `#lib/server/amount.test.ts`) — these tests only check that the route
 // wires it up and rejects cleanly, not every parsing edge case again.
 
 import { describe, test, expect, vi, beforeEach } from 'vitest';
@@ -37,20 +37,20 @@ vi.mock('@sentry/sveltekit', () => ({
 		input.resolve(input.event),
 	handleErrorWithSentry: vi.fn()
 }));
-vi.mock('$lib/server/db', () => ({ db: { select: dbSelectMock } }));
-vi.mock('$lib/server/schema', () => ({ paymentRequests: {} }));
+vi.mock('#lib/server/db.js', () => ({ db: { select: dbSelectMock } }));
+vi.mock('#lib/server/schema.js', () => ({ paymentRequests: {} }));
 vi.mock('drizzle-orm', () => ({ eq: vi.fn((a: unknown, b: unknown) => ({ eq: [a, b] })) }));
-vi.mock('$lib/server/currency', () => ({
+vi.mock('#lib/server/currency.js', () => ({
 	formatAmount: vi.fn((amount: number) => `€${(amount / 100).toFixed(2)}`),
 	currencyFractionDigits: vi.fn(() => 2)
 }));
-vi.mock('$lib/server/balance', () => ({ getBalance: vi.fn().mockResolvedValue(0) }));
-vi.mock('$lib/server/payment-requests', () => ({ settleReusable: settleReusableMock }));
-vi.mock('$lib/server/sse-registry', () => ({ emit: vi.fn() }));
-vi.mock('$lib/server/push-sender', () => ({
+vi.mock('#lib/server/balance.js', () => ({ getBalance: vi.fn().mockResolvedValue(0) }));
+vi.mock('#lib/server/payment-requests.js', () => ({ settleReusable: settleReusableMock }));
+vi.mock('#lib/server/sse-registry.js', () => ({ emit: vi.fn() }));
+vi.mock('#lib/server/push-sender.js', () => ({
 	sendPushToUser: vi.fn().mockResolvedValue(undefined)
 }));
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: {
 		qrTtlSeconds: 300,
 		maxTransactionAmount: 100_000_000,
@@ -237,7 +237,7 @@ describe('send/[id] load — tampered qr_amount cookie', () => {
 });
 
 // A reusable QR can now have a real expiresAt (previously always null) —
-// see $lib/server/qr-expiry. This landing page's DB row stays
+// see #lib/server/qr-expiry. This landing page's DB row stays
 // `status: 'active'` even after it expires (nothing auto-transitions it),
 // so the load function must derive "expired" from expiresAt itself.
 describe('send/[id] load — expiry (reusable QR with a real expiresAt)', () => {

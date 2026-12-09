@@ -1,18 +1,18 @@
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
-	import { getLocale, setLocale, locales, isLocale } from '$lib/paraglide/runtime.js';
-	import { invalidateAll } from '$app/navigation';
+	import * as m from '#lib/paraglide/messages.js';
+	import { getLocale, setLocale, locales, isLocale } from '#lib/paraglide/runtime.js';
+	import { refreshAll } from '$app/navigation';
 	import { enhance } from '$app/forms';
 	import { onDestroy } from 'svelte';
-	import { authClient } from '$lib/auth-client';
-	import { isPlaceholderEmail } from '$lib/placeholder-email';
-	import { otpSendErrorMessage, otpVerifyErrorMessage } from '$lib/otp-error';
-	import { Button } from '$lib/components/ui/button';
-	import { Input } from '$lib/components/ui/input';
-	import { Label } from '$lib/components/ui/label';
-	import { Card } from '$lib/components/ui/card';
-	import { PhoneInput } from '$lib/components/ui/phone-input';
-	import { OtpInput } from '$lib/components/ui/otp-input';
+	import { authClient } from '#lib/auth-client.js';
+	import { isPlaceholderEmail } from '#lib/placeholder-email.js';
+	import { otpSendErrorMessage, otpVerifyErrorMessage } from '#lib/otp-error.js';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import { Label } from '#lib/components/ui/label/index.js';
+	import { Card } from '#lib/components/ui/card/index.js';
+	import { PhoneInput } from '#lib/components/ui/phone-input/index.js';
+	import { OtpInput } from '#lib/components/ui/otp-input/index.js';
 	import type { E164Number } from 'svelte-tel-input/types';
 	import ArrowLeftIcon from '@lucide/svelte/icons/arrow-left';
 	import CheckIcon from '@lucide/svelte/icons/check';
@@ -21,7 +21,7 @@
 	let { data, form } = $props();
 
 	// ── Display name ──────────────────────────────────────────────────────────
-	// eslint-disable-next-line svelte/prefer-writable-derived
+
 	let displayName = $state(data.appUser.displayName);
 	$effect(() => {
 		displayName = data.appUser.displayName;
@@ -82,7 +82,7 @@
 				emailError = otpVerifyErrorMessage(error);
 			} else {
 				emailState = 'success';
-				await invalidateAll();
+				await refreshAll();
 				clearTimeout(emailResetTimer);
 				emailResetTimer = setTimeout(() => {
 					emailState = 'idle';
@@ -143,7 +143,7 @@
 				phoneError = otpVerifyErrorMessage(error);
 			} else {
 				phoneState = 'success';
-				await invalidateAll();
+				await refreshAll();
 				clearTimeout(phoneResetTimer);
 				phoneResetTimer = setTimeout(() => {
 					phoneState = 'idle';

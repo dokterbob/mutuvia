@@ -15,8 +15,8 @@ const mockDb = {
 	limit: vi.fn().mockImplementation(() => Promise.resolve(selectRows))
 };
 
-vi.mock('$lib/server/db', () => ({ db: mockDb }));
-vi.mock('$lib/server/schema', () => ({
+vi.mock('#lib/server/db.js', () => ({ db: mockDb }));
+vi.mock('#lib/server/schema.js', () => ({
 	transactions: { fromUserId: 'from_user_id', toUserId: 'to_user_id', amount: 'amount' },
 	appUsers: { id: 'id', displayName: 'display_name' },
 	connections: {}

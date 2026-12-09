@@ -2,7 +2,7 @@
 
 import { drizzle } from 'drizzle-orm/bun-sqlite';
 import { Database } from 'bun:sqlite';
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 import * as schema from './schema.sqlite';
 
 export const sqlite = new Database(config.dbFileName);

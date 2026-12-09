@@ -7,7 +7,7 @@ import PhonePage from './+page.svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
-vi.mock('$lib/auth-client', () => ({
+vi.mock('#lib/auth-client.js', () => ({
 	authClient: {
 		phoneNumber: {
 			sendOtp: vi.fn()
@@ -17,13 +17,13 @@ vi.mock('$lib/auth-client', () => ({
 
 // Replace PhoneInput with a mock that immediately provides a valid phone number
 // via the Svelte 5 bindable callbacks, bypassing the real svelte-tel-input.
-vi.mock('$lib/components/ui/phone-input', async () => {
+vi.mock('#lib/components/ui/phone-input/index.js', async () => {
 	const { default: PhoneInputMock } = await import('./__mocks__/PhoneInputMock.svelte');
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	return { PhoneInput: PhoneInputMock as any };
 });
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
 	phone_eyebrow: () => 'Phone',
 	phone_title: () => 'Enter your phone number',
 	phone_body: () => "We'll send you a code",
@@ -40,7 +40,7 @@ describe('phone page – loading spinner', () => {
 	let sendOtpMock: ReturnType<typeof vi.fn>;
 
 	beforeEach(async () => {
-		const { authClient } = await import('$lib/auth-client');
+		const { authClient } = await import('#lib/auth-client.js');
 		sendOtpMock = vi.mocked(authClient.phoneNumber.sendOtp);
 	});
 

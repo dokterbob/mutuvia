@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 /**
- * E2E tests asserting that the app's Content-Security-Policy (svelte.config.js
+ * E2E tests asserting that the app's Content-Security-Policy (vite.config.ts
  * `kit.csp`, nonce-based `mode: 'auto'`) is never violated while using the app
  * for real. Unit tests can't see this — a CSP violation is reported by the
  * browser at runtime (as a `securitypolicyviolation` DOM event and a console

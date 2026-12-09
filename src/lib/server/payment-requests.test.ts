@@ -2,12 +2,12 @@
 //
 // Mocked unit tests for the plain CRUD helpers in payment-requests.ts
 // (pause/resume/archive/getPendingItems — each a single, already-atomic
-// UPDATE/SELECT statement, so mocking `$lib/server/db` is safe here).
+// UPDATE/SELECT statement, so mocking `#lib/server/db` is safe here).
 //
 // settleOneTimeAccept / settleReusable are NOT tested here: they're
 // re-exported from ./settlement, which picks a real per-provider
 // implementation (settlement.sqlite.ts / settlement.pg.ts) that bypasses
-// this file's `$lib/server/db` mock entirely. Their atomicity/concurrency
+// this file's `#lib/server/db` mock entirely. Their atomicity/concurrency
 // behaviour is exercised against a real SQLite database in
 // settlement.sqlite.test.ts instead — a mocked db.transaction here would
 // hide exactly the kind of bug this PR fixes.
@@ -66,7 +66,7 @@ const {
 // Module mocks
 // ---------------------------------------------------------------------------
 
-vi.mock('$lib/server/db', () => ({
+vi.mock('#lib/server/db.js', () => ({
 	db: {
 		select: dbSelectMock,
 		insert: dbInsertMock,
@@ -74,13 +74,13 @@ vi.mock('$lib/server/db', () => ({
 	}
 }));
 
-vi.mock('$lib/server/schema', () => ({
+vi.mock('#lib/server/schema.js', () => ({
 	paymentRequests: new Proxy({}, { get: (_t, prop: string) => `paymentRequests.${prop}` }),
 	transactions: new Proxy({}, { get: (_t, prop: string) => `transactions.${prop}` }),
 	appUsers: 'appUsers'
 }));
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: { unitCode: 'EUR', expiredQrRetentionSeconds: 259200 }
 }));
 
@@ -102,7 +102,7 @@ vi.mock('drizzle-orm', () => ({
 	)
 }));
 
-vi.mock('$lib/server/currency', () => ({
+vi.mock('#lib/server/currency.js', () => ({
 	formatAmount: vi.fn().mockReturnValue('€10.00')
 }));
 

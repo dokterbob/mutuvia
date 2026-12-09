@@ -27,7 +27,7 @@ import { rmSync } from 'node:fs';
 import { migrate } from 'drizzle-orm/bun-sqlite/migrator';
 import { eq } from 'drizzle-orm';
 import * as schema from './schema.sqlite';
-import { makePlaceholderEmail } from '$lib/placeholder-email';
+import { makePlaceholderEmail } from '#lib/placeholder-email.js';
 
 const { TEST_DB_FILE, configMock } = vi.hoisted(() => ({
 	TEST_DB_FILE: `.vitest-auth-sqlite-${process.pid}.db`,
@@ -36,15 +36,15 @@ const { TEST_DB_FILE, configMock } = vi.hoisted(() => ({
 	configMock: { otpThrottleEnabled: false }
 }));
 
-// See settlement.sqlite.test.ts for why this must go through a `$lib/config`
-// mock rather than mutating `process.env` (SvelteKit's `$env/dynamic/private`
+// See settlement.sqlite.test.ts for why this must go through a `#lib/config`
+// mock rather than mutating `process.env` (SvelteKit's `$app/env/private`
 // snapshot story) — and why DEV_LOG_OTP-equivalent (`devLogOtp: true`) is set
 // here: with no Prelude/SMTP configured, leaving it false would make
 // `sendOTP`/`sendVerificationOTP` throw on every call. Better Auth only logs
 // that (fire-and-forget), but we don't want noisy/unhandled-rejection output
 // in test runs when it's trivially avoidable — the OTP codes themselves are
 // read straight out of the `verification` table below, not from these logs.
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: Object.assign(configMock, {
 		dbFileName: TEST_DB_FILE,
 		dbProvider: 'sqlite',

@@ -8,7 +8,7 @@
 // Also covers the amount-validation fix: `createQr` used to parse the
 // submitted amount with `parseFloat`, which accepted exponential notation,
 // "Infinity", and unbounded values. It now delegates to the shared
-// `parseAmount()` (unit-tested in `$lib/server/amount.test.ts`) — those tests
+// `parseAmount()` (unit-tested in `#lib/server/amount.test.ts`) — those tests
 // below only check that the route wires it up and rejects cleanly, not every
 // parsing edge case again. receive/+page.server.ts is special in that an
 // empty amount is valid for a *reusable* request (open amount) but invalid
@@ -81,19 +81,19 @@ vi.mock('@sveltejs/kit', () => ({
 	})
 }));
 
-vi.mock('$lib/server/payment-requests', () => ({
+vi.mock('#lib/server/payment-requests.js', () => ({
 	getPendingItemById: getPendingItemByIdMock,
 	pausePaymentRequest: vi.fn().mockResolvedValue(undefined),
 	resumePaymentRequest: resumePaymentRequestMock,
 	archivePaymentRequest: vi.fn().mockResolvedValue(undefined)
 }));
 
-vi.mock('$lib/server/qr', () => ({
+vi.mock('#lib/server/qr.js', () => ({
 	buildPaymentRequestUrl: vi.fn((id: string) => `http://localhost/accept/${id}`),
 	buildReusableUrl: buildReusableUrlMock
 }));
 
-vi.mock('$lib/server/db', () => ({
+vi.mock('#lib/server/db.js', () => ({
 	db: {
 		insert: dbInsertMock,
 		update: vi.fn().mockReturnValue({
@@ -102,7 +102,7 @@ vi.mock('$lib/server/db', () => ({
 	}
 }));
 
-vi.mock('$lib/server/schema', () => ({
+vi.mock('#lib/server/schema.js', () => ({
 	paymentRequests: 'paymentRequests'
 }));
 
@@ -111,7 +111,7 @@ vi.mock('drizzle-orm', () => ({
 	and: vi.fn((...args: unknown[]) => args.join('&&'))
 }));
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: {
 		appName: 'Mutuvia',
 		unitCode: 'EUR',
@@ -123,11 +123,11 @@ vi.mock('$lib/config', () => ({
 	}
 }));
 
-vi.mock('$lib/server/currency', () => ({
+vi.mock('#lib/server/currency.js', () => ({
 	currencyFractionDigits: vi.fn(() => 2)
 }));
 
-vi.mock('$lib/server/share-text', () => ({
+vi.mock('#lib/server/share-text.js', () => ({
 	shareText: vi.fn(() => 'Pay me on Mutuvia')
 }));
 

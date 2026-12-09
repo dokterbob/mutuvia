@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import type { RequestHandler } from './$types';
-import { register, unregister } from '$lib/server/sse-registry';
-import { db } from '$lib/server/db';
-import { session as sessionTable } from '$lib/server/schema';
+import { register, unregister, isDraining } from '#lib/server/sse-registry.js';
+import { db } from '#lib/server/db.js';
+import { session as sessionTable } from '#lib/server/schema.js';
 import { eq } from 'drizzle-orm';
 
 const KEEPALIVE_INTERVAL_MS = 20_000;
@@ -34,6 +34,12 @@ export const GET: RequestHandler = ({ locals }) => {
 		return new Response(null, { status: 401 });
 	}
 
+	// Shutdown began while this request was still awaiting auth: refuse before
+	// any timer or stream exists, or it would hold the graceful drain open.
+	if (isDraining()) {
+		return new Response(null, { status: 503, headers: { 'Retry-After': '5' } });
+	}
+
 	const userId = locals.appUser.id;
 	const sessionId = locals.session.id;
 	let keepaliveTimer: ReturnType<typeof setInterval>;
@@ -61,7 +67,12 @@ export const GET: RequestHandler = ({ locals }) => {
 	const stream = new ReadableStream<Uint8Array>({
 		start(controller) {
 			ctrl = controller;
-			register(userId, sessionId, ctrl, dispose);
+			if (!register(userId, sessionId, ctrl, dispose)) {
+				// Defensive: shutdown began between the isDraining() check and here.
+				closed = true;
+				controller.close();
+				return;
+			}
 
 			const sendPing = () => {
 				try {

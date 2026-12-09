@@ -7,7 +7,7 @@ import OtpPage from './+page.svelte';
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 
-vi.mock('$lib/auth-client', () => ({
+vi.mock('#lib/auth-client.js', () => ({
 	authClient: {
 		phoneNumber: {
 			verify: vi.fn(),
@@ -22,7 +22,7 @@ vi.mock('$lib/auth-client', () => ({
 	}
 }));
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
 	otp_eyebrow: () => 'Verify',
 	otp_title: () => 'Enter your 6-digit code',
 	otp_sent_to: ({ destination }: { destination: string }) => `Code sent to ${destination}`,
@@ -45,7 +45,7 @@ describe('OTP page – loading spinner', () => {
 	let verifyMock: ReturnType<typeof vi.fn>;
 
 	beforeEach(async () => {
-		const { authClient } = await import('$lib/auth-client');
+		const { authClient } = await import('#lib/auth-client.js');
 		verifyMock = vi.mocked(authClient.phoneNumber.verify);
 	});
 
@@ -145,7 +145,7 @@ describe('OTP page – resend clears error', () => {
 	test('successful resend clears visible error message', async () => {
 		vi.useFakeTimers();
 
-		const { authClient } = await import('$lib/auth-client');
+		const { authClient } = await import('#lib/auth-client.js');
 		const verifyMock = vi.mocked(authClient.phoneNumber.verify);
 		const sendOtpMock = vi.mocked(authClient.phoneNumber.sendOtp);
 

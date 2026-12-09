@@ -1,11 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 	import { goto } from '$app/navigation';
-	import * as DropdownMenu from '$lib/components/ui/dropdown-menu';
-	import { authClient } from '$lib/auth-client';
-	import { unsubscribeFromPush } from '$lib/push-subscribe';
-	import { sseManager } from '$lib/sse-client';
+	import * as DropdownMenu from '#lib/components/ui/dropdown-menu/index.js';
+	import { authClient } from '#lib/auth-client.js';
+	import { unsubscribeFromPush } from '#lib/push-subscribe.js';
+	import { sseManager } from '#lib/sse-client.js';
 	import MenuIcon from '@lucide/svelte/icons/menu';
 	import SettingsIcon from '@lucide/svelte/icons/settings';
 	import CircleHelpIcon from '@lucide/svelte/icons/circle-help';

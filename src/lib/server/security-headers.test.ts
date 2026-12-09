@@ -28,11 +28,11 @@ describe('isSensitivePath', () => {
 });
 
 describe('buildSecurityHeaders', () => {
-	test('always sets nosniff, no-referrer, permissions-policy, X-Frame-Options and COOP', () => {
+	test('always sets nosniff, strict-origin referrer-policy, permissions-policy, X-Frame-Options and COOP', () => {
 		const headers = buildSecurityHeaders(BASE_INPUT);
 
 		expect(headers['x-content-type-options']).toBe('nosniff');
-		expect(headers['referrer-policy']).toBe('no-referrer');
+		expect(headers['referrer-policy']).toBe('strict-origin');
 		expect(headers['permissions-policy']).toBe('camera=(self), geolocation=(), microphone=()');
 		expect(headers['x-frame-options']).toBe('DENY');
 		expect(headers['cross-origin-opener-policy']).toBe('same-origin');
@@ -49,8 +49,8 @@ describe('buildSecurityHeaders', () => {
 			expect(headers['strict-transport-security']).toBeUndefined();
 		});
 
-		// Regression (review round 1): svelte-adapter-bun's get_origin() (see
-		// node_modules/svelte-adapter-bun/dist/files/handler.js) defaults a
+		// Regression (review round 1): @sveltejs/adapter-bun's get_origin() (see
+		// node_modules/@sveltejs/adapter-bun/src/handler.js) defaults a
 		// request's protocol to 'https' whenever neither ORIGIN nor
 		// PROTOCOL_HEADER is configured — so `isHttps` alone can be `true` on
 		// an all-http deployment with no TLS anywhere. Requiring the

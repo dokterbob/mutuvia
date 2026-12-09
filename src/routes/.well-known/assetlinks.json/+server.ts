@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 import { error, json } from '@sveltejs/kit';
-import { config } from '$lib/config';
+import { config } from '#lib/config.js';
 import type { RequestHandler } from './$types';
 
 /**

@@ -60,7 +60,7 @@ bun --bun vitest run --coverage
 
 **Paraglide must exist before type-checking.** `src/lib/paraglide/` is gitignored and generated at dev/build time. Run `bun run dev` or `bun run build` once on a fresh clone before running `svelte-check` directly.
 
-**`vi.hoisted` for module-level mocks.** When mocking modules that are imported before test setup runs (e.g. `$lib/config`), hoist mock factories with `vi.hoisted()` and call `vi.mock()` before the real import.
+**`vi.hoisted` for module-level mocks.** When mocking modules that are imported before test setup runs (e.g. `#lib/config`), hoist mock factories with `vi.hoisted()` and call `vi.mock()` before the real import.
 
 ## E2E Tests (Playwright)
 

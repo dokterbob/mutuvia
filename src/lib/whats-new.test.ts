@@ -2,7 +2,7 @@
 
 import { describe, test, expect, vi } from 'vitest';
 
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('#lib/paraglide/messages.js', () => ({
 	whats_new_v0_5_0: () => 'Latest Feature A\nLatest Feature B',
 	whats_new_v0_4_0: () => 'Newest Feature A\nNewest Feature B',
 	whats_new_v0_3_0: () => 'New Feature A\nNew Feature B',

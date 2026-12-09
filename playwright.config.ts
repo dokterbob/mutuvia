@@ -61,9 +61,9 @@ export default defineConfig({
 		stderr: 'pipe',
 		timeout: 180_000,
 		gracefulShutdown: { signal: 'SIGINT', timeout: 3000 },
-		wait: {
-			stdout: /Listening/
-		}
+		// Ready once the health endpoint answers 2xx (more robust than matching
+		// the adapter's "Listening on ..." stdout line).
+		url: `${E2E_BASE_URL}/api/health`
 	},
 	projects: [
 		{

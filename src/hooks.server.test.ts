@@ -29,7 +29,7 @@ vi.mock('@sentry/sveltekit', () => ({
 	handleErrorWithSentry: vi.fn()
 }));
 
-vi.mock('$lib/server/auth', () => ({
+vi.mock('#lib/server/auth.js', () => ({
 	auth: {
 		api: {
 			getSession: getSessionMock
@@ -37,7 +37,7 @@ vi.mock('$lib/server/auth', () => ({
 	}
 }));
 
-vi.mock('$lib/server/db', () => ({
+vi.mock('#lib/server/db.js', () => ({
 	db: {
 		select: () => ({
 			from: () => ({
@@ -51,7 +51,7 @@ vi.mock('$lib/server/db', () => ({
 	sqlite: null
 }));
 
-vi.mock('$lib/server/schema', () => ({
+vi.mock('#lib/server/schema.js', () => ({
 	appUsers: {}
 }));
 
@@ -59,11 +59,13 @@ vi.mock('drizzle-orm', () => ({
 	eq: vi.fn()
 }));
 
-vi.mock('$lib/config', () => ({
-	config: configMock
+const { validateConfigMock } = vi.hoisted(() => ({ validateConfigMock: vi.fn() }));
+vi.mock('#lib/config.js', () => ({
+	config: configMock,
+	validateConfig: validateConfigMock
 }));
 
-vi.mock('$lib/paraglide/server', () => ({
+vi.mock('#lib/paraglide/server.js', () => ({
 	paraglideMiddleware: (request: Request, cb: ({ locale }: { locale: string }) => Response) =>
 		cb({ locale: request.headers.get('x-locale') ?? 'en' })
 }));
@@ -72,11 +74,16 @@ vi.mock('better-auth/svelte-kit', () => ({
 	svelteKitHandler: svelteKitHandlerMock
 }));
 
-vi.mock('$app/environment', () => ({
+const { ensureShutdownHandlersMock } = vi.hoisted(() => ({ ensureShutdownHandlersMock: vi.fn() }));
+vi.mock('#lib/server/sse-registry.js', () => ({
+	ensureShutdownHandlers: ensureShutdownHandlersMock
+}));
+
+vi.mock('$app/env', () => ({
 	building: false
 }));
 
-import { authHandle, handle } from './hooks.server';
+import { authHandle, handle, init } from './hooks.server';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -89,7 +96,12 @@ function makeAppEvent(method: string) {
 	return {
 		event: {
 			url: new URL('https://example.test/home'),
-			request: new Request('https://example.test/home', { method }),
+			// Browser-style Accept: a plain status redirect, not the enhance JSON shape
+			// (that shape is covered by the `handle` suite below).
+			request: new Request('https://example.test/home', {
+				method,
+				headers: { accept: 'text/html' }
+			}),
 			route: { id: '/(app)/home' },
 			locals: {},
 			getClientAddress: () => '203.0.113.1'
@@ -102,44 +114,39 @@ describe('authHandle — (app)/ route guard redirect status', () => {
 	describe('session exists but no app_users row', () => {
 		test('GET redirects to /onboarding/intro1 with 307', async () => {
 			getSessionMock.mockResolvedValueOnce(mockSession);
-			await expect(authHandle(makeAppEvent('GET'))).rejects.toMatchObject({
-				status: 307,
-				location: '/onboarding/intro1'
-			});
+			const result = await authHandle(makeAppEvent('GET'));
+			expect(result.status).toBe(307);
+			expect(result.headers.get('location')).toBe('/onboarding/intro1');
 		});
 
 		test('HEAD redirects to /onboarding/intro1 with 307', async () => {
 			getSessionMock.mockResolvedValueOnce(mockSession);
-			await expect(authHandle(makeAppEvent('HEAD'))).rejects.toMatchObject({
-				status: 307,
-				location: '/onboarding/intro1'
-			});
+			const result = await authHandle(makeAppEvent('HEAD'));
+			expect(result.status).toBe(307);
+			expect(result.headers.get('location')).toBe('/onboarding/intro1');
 		});
 
 		test('POST redirects to /onboarding/intro1 with 303', async () => {
 			getSessionMock.mockResolvedValueOnce(mockSession);
-			await expect(authHandle(makeAppEvent('POST'))).rejects.toMatchObject({
-				status: 303,
-				location: '/onboarding/intro1'
-			});
+			const result = await authHandle(makeAppEvent('POST'));
+			expect(result.status).toBe(303);
+			expect(result.headers.get('location')).toBe('/onboarding/intro1');
 		});
 	});
 
 	describe('no session at all', () => {
 		test('GET redirects to /onboarding with 307', async () => {
 			getSessionMock.mockResolvedValueOnce(null);
-			await expect(authHandle(makeAppEvent('GET'))).rejects.toMatchObject({
-				status: 307,
-				location: '/onboarding'
-			});
+			const result = await authHandle(makeAppEvent('GET'));
+			expect(result.status).toBe(307);
+			expect(result.headers.get('location')).toBe('/onboarding');
 		});
 
 		test('POST redirects to /onboarding with 303', async () => {
 			getSessionMock.mockResolvedValueOnce(null);
-			await expect(authHandle(makeAppEvent('POST'))).rejects.toMatchObject({
-				status: 303,
-				location: '/onboarding'
-			});
+			const result = await authHandle(makeAppEvent('POST'));
+			expect(result.status).toBe(303);
+			expect(result.headers.get('location')).toBe('/onboarding');
 		});
 	});
 });
@@ -167,49 +174,74 @@ describe('authHandle', () => {
 	});
 });
 
-describe('handle — protocol-relative path guard (GHSA-pfhg-q3qv-9q6r)', () => {
+describe('authHandle — trusted client IP header', () => {
+	const HEADER = 'x-mutuvia-client-ip';
+
 	// Drop queued *Once implementations left unconsumed by earlier tests.
 	beforeEach(() => getSessionMock.mockReset());
 
-	function makeEvent(url: string) {
+	function makeIpEvent(clientSuppliedValue?: string) {
+		const headers = new Headers({ host: 'example.test' });
+		if (clientSuppliedValue) headers.set(HEADER, clientSuppliedValue);
 		const resolve = vi.fn(async () => new Response('ok'));
 		const input = {
 			event: {
-				url: new URL(url),
-				request: new Request(url),
-				route: { id: null },
+				url: new URL('https://example.test/api/things'),
+				request: new Request('https://example.test/api/things', { headers }),
+				route: { id: '/api/things' },
 				locals: {},
-				getClientAddress: () => '203.0.113.1'
+				getClientAddress: () => '203.0.113.7'
 			},
 			resolve
-		} as unknown as Parameters<typeof handle>[0];
+		} as unknown as Parameters<typeof authHandle>[0];
 		return { input, resolve };
 	}
 
-	describe('given a path starting with //', () => {
-		test('returns 404 without resolving the request', async () => {
-			const { input, resolve } = makeEvent('https://example.test//evil.com/foo');
+	test('passes svelteKitHandler an event whose request carries the resolved address', async () => {
+		getSessionMock.mockResolvedValueOnce(null);
+		const { input } = makeIpEvent();
 
-			const result = await handle(input);
+		await authHandle(input);
 
-			expect(result.status).toBe(404);
-			expect(resolve).not.toHaveBeenCalled();
-			expect(getSessionMock).not.toHaveBeenCalled();
-		});
+		const passed = svelteKitHandlerMock.mock.calls[0][0].event as { request: Request };
+		expect(passed.request.headers.get(HEADER)).toBe('203.0.113.7');
 	});
 
-	// Uses the streaming endpoint because it skips sequence(), which needs
-	// SvelteKit's internal request store and can't run in a unit test.
-	describe('given a normal path', () => {
-		test('flows through to resolve', async () => {
-			getSessionMock.mockResolvedValueOnce(null);
-			const { input, resolve } = makeEvent('https://example.test/api/events');
+	test('passes the same trusted value to the getSession lookup', async () => {
+		getSessionMock.mockResolvedValueOnce(null);
+		const { input } = makeIpEvent();
 
-			const result = await handle(input);
+		await authHandle(input);
 
-			expect(result.status).toBe(200);
-			expect(resolve).toHaveBeenCalledOnce();
+		const { headers } = getSessionMock.mock.calls[0][0] as { headers: Headers };
+		expect(headers.get(HEADER)).toBe('203.0.113.7');
+	});
+
+	test('replaces a client-supplied value instead of trusting it', async () => {
+		getSessionMock.mockResolvedValueOnce(null);
+		const { input } = makeIpEvent('198.51.100.66');
+
+		await authHandle(input);
+
+		const passed = svelteKitHandlerMock.mock.calls[0][0].event as { request: Request };
+		expect(passed.request.headers.get(HEADER)).toBe('203.0.113.7');
+		const { headers } = getSessionMock.mock.calls[0][0] as { headers: Headers };
+		expect(headers.get(HEADER)).toBe('203.0.113.7');
+	});
+});
+
+describe('init — shutdown handlers', () => {
+	test('installs the SSE shutdown handlers first, before config validation and migrations', async () => {
+		const order: string[] = [];
+		ensureShutdownHandlersMock.mockImplementationOnce(() => order.push('handlers'));
+		validateConfigMock.mockImplementationOnce(() => {
+			order.push('validate');
+			throw new Error('stop here');
 		});
+
+		await expect(init()).rejects.toThrow('stop here');
+
+		expect(order).toEqual(['handlers', 'validate']);
 	});
 });
 
@@ -246,7 +278,7 @@ describe('handle — security headers (src/lib/server/security-headers.ts)', () 
 			const result = await handle(input);
 
 			expect(result.headers.get('x-content-type-options')).toBe('nosniff');
-			expect(result.headers.get('referrer-policy')).toBe('no-referrer');
+			expect(result.headers.get('referrer-policy')).toBe('strict-origin');
 			expect(result.headers.get('permissions-policy')).toBe(
 				'camera=(self), geolocation=(), microphone=()'
 			);
@@ -269,9 +301,9 @@ describe('handle — security headers (src/lib/server/security-headers.ts)', () 
 		});
 	});
 
-	// Regression (review round 1, finding 2): svelte-adapter-bun defaults a
-	// request's protocol to 'https' whenever neither ORIGIN nor
-	// PROTOCOL_HEADER is set — so `event.url.protocol` can read 'https:' even
+	// Regression (review round 1, finding 2): the adapter may default a
+	// request's protocol to 'https' when no ORIGIN or protocol header is
+	// configured — so `event.url.protocol` can read 'https:' even
 	// on an all-http deployment with no TLS anywhere. HSTS must also require
 	// the operator's own declared APP_URL to be https.
 	describe('given an https-looking request but an http APP_URL (the adapter-default-guess case)', () => {
@@ -341,14 +373,11 @@ describe('handle — security headers (src/lib/server/security-headers.ts)', () 
 	});
 
 	describe('given the authHandle (app) route-guard redirect', () => {
-		// This redirect throws past resolve() entirely (see finalizeResponse's
-		// doc comment in hooks.server.ts) — the one path this suite can't
-		// reach through mainSequence(), which needs SvelteKit's internal
-		// request store and can't run in a unit test. Using the /api/events
-		// URL (so `handle` takes the streaming-endpoint shortcut straight to
-		// authHandle, skipping mainSequence) with route.id spoofed to an
-		// `/(app)` route exercises the exact authHandle throw this test
-		// targets, same trick as the "given a normal path" test above.
+		// authHandle returns this redirect without calling resolve(). This
+		// suite can't reach it through mainSequence(), which needs SvelteKit's
+		// internal request store, so it uses the /api/events URL (`handle`
+		// takes the streaming-endpoint shortcut straight to authHandle) with
+		// route.id spoofed to an `/(app)` route.
 		test('still carries the security headers', async () => {
 			getSessionMock.mockResolvedValueOnce(null);
 			const resolve = vi.fn();
@@ -389,7 +418,7 @@ describe('handle — security headers (src/lib/server/security-headers.ts)', () 
 			} as unknown as Parameters<typeof handle>[0];
 		}
 
-		describe('when the request is an enhanced form action (x-sveltekit-action)', () => {
+		describe('when the request is an enhanced form action (Accept: application/json)', () => {
 			test('returns action-result redirect JSON with the security headers', async () => {
 				const result = await handle(
 					makeGuardedPost({ accept: 'application/json', 'x-sveltekit-action': 'true' })
@@ -407,6 +436,18 @@ describe('handle — security headers (src/lib/server/security-headers.ts)', () 
 			});
 		});
 
+		describe('when the POST sends no Accept header (Kit treats a missing Accept as JSON)', () => {
+			test('returns action-result redirect JSON', async () => {
+				const result = await handle(makeGuardedPost({}));
+
+				expect(await result.json()).toEqual({
+					type: 'redirect',
+					status: 303,
+					location: '/onboarding'
+				});
+			});
+		});
+
 		describe('when the POST only negotiates JSON via Accept', () => {
 			test('returns action-result redirect JSON', async () => {
 				const result = await handle(makeGuardedPost({ accept: 'application/json' }));
@@ -416,6 +457,31 @@ describe('handle — security headers (src/lib/server/security-headers.ts)', () 
 					status: 303,
 					location: '/onboarding'
 				});
+			});
+		});
+
+		describe('when the POST carries a real Chrome navigation Accept header', () => {
+			test('returns an ordinary 303 redirect', async () => {
+				const result = await handle(
+					makeGuardedPost({
+						accept:
+							'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8'
+					})
+				);
+
+				expect(result.status).toBe(303);
+				expect(result.headers.get('location')).toBe('/onboarding');
+			});
+		});
+
+		describe('when x-sveltekit-action is set but Accept prefers text/html', () => {
+			test('returns an ordinary 303 redirect (Kit ignores the header)', async () => {
+				const result = await handle(
+					makeGuardedPost({ accept: 'text/html', 'x-sveltekit-action': 'true' })
+				);
+
+				expect(result.status).toBe(303);
+				expect(result.headers.get('location')).toBe('/onboarding');
 			});
 		});
 

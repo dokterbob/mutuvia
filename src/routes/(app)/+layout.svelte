@@ -1,11 +1,11 @@
 <script lang="ts">
-	import InstallBanner from '$lib/components/install-banner.svelte';
-	import WhatsNewDialog from '$lib/components/whats-new-dialog.svelte';
+	import InstallBanner from '#lib/components/install-banner.svelte';
+	import WhatsNewDialog from '#lib/components/whats-new-dialog.svelte';
 	import { onMount } from 'svelte';
-	import { sseManager } from '$lib/sse-client';
+	import { sseManager } from '#lib/sse-client.js';
 	import { toast } from 'svelte-sonner';
 	import { page } from '$app/state';
-	import * as m from '$lib/paraglide/messages.js';
+	import * as m from '#lib/paraglide/messages.js';
 
 	let { children, data } = $props();
 

@@ -12,10 +12,8 @@ vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('$app/state', () => ({
 	page: { url: { href: 'http://localhost/accept/test-token' } }
 }));
-vi.mock('$env/dynamic/public', () => ({
-	env: { PUBLIC_APP_NAME: 'Mutuvia' }
-}));
-vi.mock('$lib/paraglide/messages.js', () => ({
+vi.mock('$app/env/public', () => ({ PUBLIC_APP_NAME: 'Mutuvia' }));
+vi.mock('#lib/paraglide/messages.js', () => ({
 	og_expired_title: () => 'Expired',
 	og_send_title: ({ amount }: { amount: string }) => `Send ${amount}`,
 	og_receive_title: ({ amount }: { amount: string }) => `Receive ${amount}`,

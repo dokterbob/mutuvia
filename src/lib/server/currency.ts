@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
-import { config } from '$lib/config';
-import { getLocale } from '$lib/paraglide/runtime.js';
+import { config } from '#lib/config.js';
+import { getLocale } from '#lib/paraglide/runtime.js';
 
 let cachedFractionDigits: number | null = null;
 const formatterCache = new Map<string, Intl.NumberFormat>();

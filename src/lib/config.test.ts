@@ -1,17 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const { privateEnv, publicEnv, devFlag } = vi.hoisted(() => ({
+const { privateEnv, publicEnv, devFlag, liveExports } = vi.hoisted(() => ({
 	privateEnv: {} as Record<string, string | undefined>,
 	publicEnv: {} as Record<string, string | undefined>,
-	// Mutable wrapper so tests can flip `dev` ($app/environment) per case —
+	// `$app/env/*` expose each declared variable as a named export, but
+	// config.ts reads them through a namespace import — so a Proxy over a
+	// mutable record lets each test set/delete variables. `has` is always true
+	// so vitest does not reject exports a test never set (undefined = the
+	// variable was not provided).
+	liveExports: (record: Record<string, string | undefined>) =>
+		new Proxy(record, { has: () => true }),
+	// Mutable wrapper so tests can flip `dev` ($app/env) per case —
 	// a plain exported boolean would be snapshotted once at mock-setup time.
 	devFlag: { value: false }
 }));
 
-vi.mock('$env/dynamic/private', () => ({ env: privateEnv }));
-vi.mock('$env/dynamic/public', () => ({ env: publicEnv }));
-vi.mock('$app/environment', () => ({
+vi.mock('$app/env/private', () => liveExports(privateEnv));
+vi.mock('$app/env/public', () => liveExports(publicEnv));
+vi.mock('$app/env', () => ({
 	get dev() {
 		return devFlag.value;
 	}
@@ -99,7 +106,7 @@ describe('config (isProduction)', () => {
 	beforeEach(() => {
 		delete privateEnv.NODE_ENV;
 		// Baseline: a built server (`bun run dev` would set this true via the
-		// real $app/environment; everything else — Docker, Playwright's
+		// real $app/env; everything else — Docker, Playwright's
 		// webServer, a bare `bun build/index.js` — is a built server).
 		devFlag.value = false;
 	});
@@ -130,7 +137,7 @@ describe('config (isProduction)', () => {
 		expect(config.isProduction).toBe(true);
 	});
 
-	// `bun run dev` — $app/environment's `dev` is true — is never
+	// `bun run dev` — $app/env's `dev` is true — is never
 	// production, regardless of NODE_ENV.
 	test('given dev (bun run dev) and no NODE_ENV, when read, then isProduction is false', () => {
 		devFlag.value = true;
@@ -354,6 +361,18 @@ describe('validateConfig', () => {
 			expect(() => validateConfig()).not.toThrow();
 		});
 
+		test('when the legacy IDLE_TIMEOUT is set, then still warns to use CONNECTION_IDLE_TIMEOUT (a config hint, not production-gated)', () => {
+			privateEnv.NODE_ENV = 'test';
+			privateEnv.IDLE_TIMEOUT = '30';
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			try {
+				expect(() => validateConfig()).not.toThrow();
+				expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('CONNECTION_IDLE_TIMEOUT'));
+			} finally {
+				warnSpy.mockRestore();
+			}
+		});
+
 		test('when skipped, then warns loudly — a built server was explicitly told it is not production', () => {
 			privateEnv.NODE_ENV = 'test';
 			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -494,7 +513,7 @@ describe('validateConfig', () => {
 		});
 
 		// Review round 1, finding 2: HSTS (src/lib/server/security-headers.ts)
-		// is only trustworthy once svelte-adapter-bun is told how to
+		// is only trustworthy once @sveltejs/adapter-bun is told how to
 		// determine each request's real protocol — without ORIGIN or
 		// PROTOCOL_HEADER it defaults every request to 'https', which can
 		// make HSTS fire even when real traffic arrives over plain http.
@@ -609,6 +628,34 @@ describe('validateConfig', () => {
 			try {
 				validateConfig();
 				expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining('ADDRESS_HEADER'));
+			} finally {
+				warnSpy.mockRestore();
+			}
+		});
+
+		test('when validated with the legacy IDLE_TIMEOUT set, then warns to use CONNECTION_IDLE_TIMEOUT but does not throw', () => {
+			privateEnv.BETTER_AUTH_SECRET = VALID_SECRET;
+			privateEnv.PRELUDE_API_TOKEN = 'prelude-token';
+			privateEnv.APP_URL = 'https://example.com';
+			privateEnv.IDLE_TIMEOUT = '30';
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			try {
+				expect(() => validateConfig()).not.toThrow();
+				expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('CONNECTION_IDLE_TIMEOUT'));
+			} finally {
+				warnSpy.mockRestore();
+			}
+		});
+
+		test('when validated without IDLE_TIMEOUT, then does not mention it', () => {
+			privateEnv.BETTER_AUTH_SECRET = VALID_SECRET;
+			privateEnv.PRELUDE_API_TOKEN = 'prelude-token';
+			privateEnv.APP_URL = 'https://example.com';
+			delete privateEnv.IDLE_TIMEOUT;
+			const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+			try {
+				validateConfig();
+				expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining('IDLE_TIMEOUT'));
 			} finally {
 				warnSpy.mockRestore();
 			}

@@ -18,7 +18,7 @@ vi.mock('@sentry/sveltekit', () => ({
 	wrapServerLoadWithSentry: (fn: unknown) => fn
 }));
 
-vi.mock('$lib/config', () => ({
+vi.mock('#lib/config.js', () => ({
 	config: { appName: 'Mutuvia' }
 }));
 

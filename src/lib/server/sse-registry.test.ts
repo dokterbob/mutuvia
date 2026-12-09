@@ -1,13 +1,27 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+const env = vi.hoisted(() => ({ dev: false }));
+vi.mock('$app/env', () => ({
+	get dev() {
+		return env.dev;
+	}
+}));
+
 import {
 	register,
 	unregister,
 	emit,
 	closeSession,
+	closeAll,
+	isDraining,
+	ensureShutdownHandlers,
+	onShutdownSignal,
+	recordStartupListeners,
+	resetStartupListenersForTests,
+	resetDrainingForTests,
 	MAX_CONNECTIONS_PER_USER
-} from '$lib/server/sse-registry';
-import type { QrCompletedEvent, QrDeclinedEvent } from '$lib/notifications';
+} from '#lib/server/sse-registry.js';
+import type { QrCompletedEvent, QrDeclinedEvent } from '#lib/notifications.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -51,7 +65,10 @@ let userId: string;
 let sessionId: string;
 let seq = 0;
 
+const SHUTDOWN_KEY = Symbol.for('mutuvia.sseShutdownHandlers');
+
 beforeEach(() => {
+	resetDrainingForTests();
 	seq++;
 	userId = `user-${seq}`;
 	sessionId = `session-${seq}`;
@@ -440,5 +457,194 @@ describe('dispose callback (caller-owned teardown)', () => {
 			ctrls.slice(1).forEach((ctrl, i) => unregister(userId, `${sessionId}-${i + 1}`, ctrl));
 			unregister(userId, `${sessionId}-new`, newCtrl);
 		});
+	});
+});
+
+describe('closeAll', () => {
+	it('closes every connection of every user, calls each dispose, and empties the registry', () => {
+		const a = makeController();
+		const b = makeController();
+		const c = makeController();
+		const disposeA = vi.fn();
+		const disposeB = vi.fn();
+		const disposeC = vi.fn();
+		register(userId, `${sessionId}-1`, a, disposeA);
+		register(userId, `${sessionId}-2`, b, disposeB);
+		register(`${userId}-other`, `${sessionId}-3`, c, disposeC);
+
+		closeAll();
+
+		for (const ctrl of [a, b, c]) expect(ctrl.close).toHaveBeenCalledOnce();
+		for (const d of [disposeA, disposeB, disposeC]) expect(d).toHaveBeenCalledOnce();
+		// No `evicted` frame: clients must auto-reconnect.
+		for (const ctrl of [a, b, c]) expect(ctrl.enqueue).not.toHaveBeenCalled();
+
+		// Registry is empty: nothing is delivered afterwards.
+		emit(userId, qrCompleted);
+		expect(a.enqueue).not.toHaveBeenCalled();
+	});
+
+	it('tolerates controllers that are already closed and is safe to call twice', () => {
+		const ctrl = makeController();
+		ctrl.close.mockImplementation(() => {
+			throw new TypeError('Invalid state: Controller is already closed');
+		});
+		register(userId, sessionId, ctrl, () => {});
+
+		expect(() => closeAll()).not.toThrow();
+		expect(() => closeAll()).not.toThrow();
+		expect(ctrl.close).toHaveBeenCalledOnce();
+	});
+
+	it('is a no-op on an empty registry', () => {
+		expect(() => closeAll()).not.toThrow();
+	});
+});
+
+describe('draining (shutdown has begun)', () => {
+	it('closeAll marks the registry as draining', () => {
+		expect(isDraining()).toBe(false);
+		closeAll();
+		expect(isDraining()).toBe(true);
+	});
+
+	it('refuses to register a stream after closeAll, leaving it open and untracked', () => {
+		closeAll();
+		const ctrl = makeController();
+		const dispose = vi.fn();
+
+		expect(register(userId, sessionId, ctrl, dispose)).toBe(false);
+
+		emit(userId, qrCompleted);
+		expect(ctrl.enqueue).not.toHaveBeenCalled();
+		expect(dispose).not.toHaveBeenCalled();
+	});
+
+	it('registers normally before shutdown and returns true', () => {
+		expect(register(userId, sessionId, makeController())).toBe(true);
+	});
+});
+
+describe('ensureShutdownHandlers', () => {
+	let onSpy: ReturnType<typeof vi.spyOn>;
+
+	beforeEach(() => {
+		delete (globalThis as Record<symbol, unknown>)[SHUTDOWN_KEY];
+		onSpy = vi.spyOn(process, 'on').mockImplementation(() => process);
+		env.dev = false;
+	});
+
+	afterEach(() => {
+		onSpy.mockRestore();
+		delete (globalThis as Record<symbol, unknown>)[SHUTDOWN_KEY];
+	});
+
+	it('installs persistent SIGTERM and SIGINT listeners, even if no stream was ever registered', () => {
+		ensureShutdownHandlers();
+		expect(onSpy.mock.calls.map((c: unknown[]) => c[0])).toEqual(['SIGTERM', 'SIGINT']);
+	});
+
+	it('is installed at most once across calls', () => {
+		ensureShutdownHandlers();
+		ensureShutdownHandlers();
+		expect(onSpy).toHaveBeenCalledTimes(2);
+	});
+
+	it('is skipped in dev, where a SIGINT listener would break the first Ctrl+C', () => {
+		env.dev = true;
+		ensureShutdownHandlers();
+		expect(onSpy).not.toHaveBeenCalled();
+	});
+
+	it('is not triggered by registering a stream', () => {
+		register(userId, sessionId, makeController());
+		expect(onSpy).not.toHaveBeenCalled();
+	});
+});
+
+describe('onShutdownSignal', () => {
+	let listenersSpy: ReturnType<typeof vi.spyOn>;
+	let exitSpy: ReturnType<typeof vi.spyOn>;
+	// Listeners other libraries (e.g. Sentry's flush hook) put on the signal.
+	const unrelated = () => {};
+	const adapter = () => {};
+	let installed: Array<() => void>;
+
+	// Our own listeners are what ensureShutdownHandlers hands to process.on.
+	function ourListener(signal: 'SIGTERM' | 'SIGINT'): () => void {
+		const onSpy = vi.spyOn(process, 'on').mockImplementation(() => process);
+		delete (globalThis as Record<symbol, unknown>)[SHUTDOWN_KEY];
+		ensureShutdownHandlers();
+		const call = onSpy.mock.calls.find((c: unknown[]) => c[0] === signal)!;
+		onSpy.mockRestore();
+		return call[1] as () => void;
+	}
+
+	beforeEach(() => {
+		env.dev = false;
+		exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+		listenersSpy = vi
+			.spyOn(process, 'listeners')
+			.mockImplementation((() => installed) as unknown as typeof process.listeners);
+		resetStartupListenersForTests();
+	});
+
+	afterEach(() => {
+		exitSpy.mockRestore();
+		listenersSpy.mockRestore();
+		resetStartupListenersForTests();
+		delete (globalThis as Record<symbol, unknown>)[SHUTDOWN_KEY];
+	});
+
+	it('given startup is still running with an unrelated listener present, closes streams and exits 143', () => {
+		const ours = ourListener('SIGTERM');
+		installed = [unrelated, ours];
+		const ctrl = makeController();
+		register(userId, sessionId, ctrl);
+
+		onShutdownSignal('SIGTERM');
+
+		expect(ctrl.close).toHaveBeenCalledOnce();
+		expect(isDraining()).toBe(true);
+		expect(exitSpy).toHaveBeenCalledWith(143);
+	});
+
+	it('given init finished but the adapter has not installed its handlers yet, exits', () => {
+		const ours = ourListener('SIGTERM');
+		installed = [unrelated, ours];
+		recordStartupListeners();
+
+		onShutdownSignal('SIGTERM');
+
+		expect(isDraining()).toBe(true);
+		expect(exitSpy).toHaveBeenCalledWith(143);
+	});
+
+	it('given the adapter installed a listener after init, closes streams and does not exit', () => {
+		const ours = ourListener('SIGTERM');
+		installed = [unrelated, ours];
+		recordStartupListeners();
+		installed = [unrelated, ours, adapter];
+		const ctrl = makeController();
+		register(userId, sessionId, ctrl);
+
+		onShutdownSignal('SIGTERM');
+
+		expect(ctrl.close).toHaveBeenCalledOnce();
+		expect(isDraining()).toBe(true);
+		expect(exitSpy).not.toHaveBeenCalled();
+	});
+
+	it('exits 130 on SIGINT', () => {
+		installed = [ourListener('SIGINT')];
+		onShutdownSignal('SIGINT');
+		expect(exitSpy).toHaveBeenCalledWith(130);
+	});
+
+	it('is safe to call repeatedly (closeAll is idempotent)', () => {
+		expect(() => {
+			onShutdownSignal('SIGTERM');
+			onShutdownSignal('SIGTERM');
+		}).not.toThrow();
 	});
 });
